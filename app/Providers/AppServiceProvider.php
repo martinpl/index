@@ -14,6 +14,7 @@ use App\Entries\Section;
 use App\Facades\Action as ActionFacade;
 use App\Facades\BlockType as BlockTypeFacade;
 use App\Facades\EntryType as EntryTypeFacade;
+use App\Facades\Metabox as MetaboxFacade;
 use App\Facades\Settings as SettingsFacade;
 use App\Foundation\Action;
 use App\Foundation\AdminBar;
@@ -36,6 +37,8 @@ use App\Models\Entry;
 use App\Models\Site;
 use App\Models\Term;
 use App\Models\User;
+use App\Schema\MediaPicker;
+use App\Schema\Textarea;
 use App\Settings\General;
 use App\Support\SettingCache;
 use Carbon\CarbonImmutable;
@@ -109,6 +112,8 @@ class AppServiceProvider extends ServiceProvider
         EntryTypeFacade::register(Section::class, [], 'core');
         EntryTypeFacade::register(Layout::class, [], 'core');
 
+        $this->registerEntryMetaboxes();
+
         foreach ([Paragraph::class, Heading::class, Image::class, SectionBlock::class, Content::class] as $block) {
             BlockTypeFacade::register($block, [], 'core');
         }
@@ -149,6 +154,35 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Configure default behaviors for production-ready applications.
      */
+    /**
+     * Let the editors of the entries served on the site choose their thumbnail and write their excerpt, stored as their meta.
+     */
+    protected function registerEntryMetaboxes(): void
+    {
+        MetaboxFacade::register('thumbnail', [
+            'schema' => fn (): array => [
+                MediaPicker::make('thumbnail')
+                    ->label(__('Thumbnail'))
+                    ->type('image'),
+            ],
+            'with' => ['title' => 'Thumbnail', 'seamless' => true],
+            'location' => fn (): array => EntryTypeFacade::withoutInternalLocations(),
+            'position' => 30,
+        ], 'core');
+
+        MetaboxFacade::register('excerpt', [
+            'schema' => fn (): array => [
+                Textarea::make('excerpt')
+                    ->label(__('Excerpt'))
+                    ->description(__('A short summary of the entry, like in lists of entries.'))
+                    ->rules('string', 'max:1000'),
+            ],
+            'with' => ['title' => 'Excerpt', 'seamless' => true],
+            'location' => fn (): array => EntryTypeFacade::withoutInternalLocations(),
+            'position' => 40,
+        ], 'core');
+    }
+
     protected function configureDefaults(): void
     {
         Date::use(CarbonImmutable::class);

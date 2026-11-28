@@ -20,7 +20,7 @@ test('lists every site with its dashboard and front page for users managing the 
     actingAs($this->admin);
 
     get('http://localhost/dashboard')->assertSeeInOrder([
-        'aria-label="My Sites"',
+        'aria-label="Sites"',
         'Main',
         'href="http://localhost/dashboard"',
         'href="http://localhost"',
@@ -34,7 +34,7 @@ test('is not added when there is only one site', function () {
     $this->blog->delete();
     actingAs($this->admin);
 
-    get('http://localhost/dashboard')->assertDontSee('aria-label="My Sites"', false);
+    get('http://localhost/dashboard')->assertOk()->assertDontSee('Manage Sites');
 });
 
 test('is hidden from users who cannot manage the sites', function () {

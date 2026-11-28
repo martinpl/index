@@ -81,11 +81,7 @@ class Layout extends Entry
                     : $entry->forgetMeta('layout');
             },
             'with' => ['title' => 'Layout', 'seamless' => true],
-            'location' => fn (): array => EntryType::list()
-                ->reject(fn (array $entryType): bool => ($entry = new $entryType['model']) instanceof Entry && $entry->isInternal())
-                ->map(fn (array $entryType): string => "entry.{$entryType['key']}")
-                ->values()
-                ->all(),
+            'location' => fn (): array => EntryType::withoutInternalLocations(),
             'position' => 5,
         ], 'core');
 

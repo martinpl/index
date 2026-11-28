@@ -252,3 +252,46 @@ test('does not start a new entry for users who may not edit the entries', functi
 
     expect($started)->toBeFalse();
 });
+
+test('saves the chosen thumbnail and the written excerpt, forgetting them once cleared', function () {
+    $image = Media::factory()->create();
+    $entry = Entry::factory()->create(['type' => 'page']);
+
+    $editor = entryEditor($entry)
+        ->set('metaboxes.thumbnail.thumbnail', $image->id)
+        ->set('metaboxes.excerpt.excerpt', 'Who we are, in short.')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($entry->fresh()->getMeta('thumbnail'))->toBe($image->id)
+        ->and($entry->fresh()->getMeta('excerpt'))->toBe('Who we are, in short.');
+    entryEditor($entry)->assertSet('metaboxes.thumbnail.thumbnail', $image->id)->assertSet('metaboxes.excerpt.excerpt', 'Who we are, in short.');
+
+    $editor->set('metaboxes.thumbnail.thumbnail', null)->set('metaboxes.excerpt.excerpt', '')->call('save')->assertHasNoErrors();
+
+    expect($entry->fresh()->hasMeta('thumbnail'))->toBeFalse()
+        ->and($entry->fresh()->hasMeta('excerpt'))->toBeFalse();
+});
+
+test('rejects a thumbnail that is not an image and an excerpt that is too long', function () {
+    $document = Media::factory()->document()->create();
+
+    entryEditor()
+        ->set('name', 'About us')
+        ->set('metaboxes.thumbnail.thumbnail', $document->id)
+        ->set('metaboxes.excerpt.excerpt', str_repeat('a', 1001))
+        ->call('save')
+        ->assertHasErrors([
+            'metaboxes.thumbnail.thumbnail' => 'The selected thumbnail is invalid.',
+            'metaboxes.excerpt.excerpt' => 'The excerpt field must not be greater than 1000 characters.',
+        ]);
+
+    expect(Entry::withAnyStatus()->where('type', 'page')->exists())->toBeFalse();
+});
+
+test('shows the thumbnail and excerpt metaboxes only in the editors of entries served on the site', function () {
+    auth()->user()->grantAbilities(['themes.manage']);
+
+    entryEditor()->assertSee(['Thumbnail', 'Excerpt']);
+    Livewire::test('pages::dashboard.entry', ['type' => 'layout'])->assertDontSee(['Thumbnail', 'Excerpt']);
+});

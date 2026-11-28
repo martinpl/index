@@ -48,7 +48,7 @@ test('does not link to the sites from other sites, even for users managing them'
 
     actingAs(User::factory()->create(['email' => $email]));
 
-    get('http://blog.example.com/dashboard')->assertDontSee('aria-label="Sites"', false);
+    get('http://blog.example.com/dashboard')->assertDontSee('title="Sites"', false);
 });
 
 test('lists the sites with their names and addresses', function () {

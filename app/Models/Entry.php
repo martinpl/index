@@ -232,6 +232,22 @@ class Entry extends Model
     }
 
     /**
+     * The ID of the media file chosen to represent the entry, like in lists of entries, or null when none is chosen.
+     */
+    public function thumbnail(): ?int
+    {
+        return $this->getMeta('thumbnail');
+    }
+
+    /**
+     * The summary written for the entry, or null when none is written.
+     */
+    public function excerpt(): ?string
+    {
+        return $this->getMeta('excerpt');
+    }
+
+    /**
      * The HTML showing the entry on the site: its content in its layout, or alone when it has none.
      */
     public function render(): HtmlString

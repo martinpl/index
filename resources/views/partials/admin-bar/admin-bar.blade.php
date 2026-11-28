@@ -21,18 +21,23 @@
                         <x-admin-bar.menu-title :icon="$menu['icon']">{{ $menu['title'] }}</x-admin-bar.menu-title>
                     </a>
                 @else
-                    {{-- With a mouse, the menu opens on hover, so a click follows the link of the trigger. --}}
+                    {{--
+                        With a mouse, the menu opens on hover, so a click follows the link of the trigger. Submenus are teleported
+                        out of the menu, so they keep it open too. The menubar state is set directly, as within a submenu
+                        `openMenu` and `closeMenu` would be the submenu's own.
+                    --}}
                     <div
                         x-data="{
                             closeTimer: null,
                             hoverOpen(id, event) {
                                 if (event.pointerType !== 'mouse') return;
                                 clearTimeout(this.closeTimer);
-                                this.openMenu(id, false);
+                                this.active = id;
+                                this.rovingId = id;
                             },
                             hoverClose(id, event) {
                                 if (event.pointerType !== 'mouse') return;
-                                this.closeTimer = setTimeout(() => this.active === id && this.closeMenu(false), 200);
+                                this.closeTimer = setTimeout(() => this.active === id && (this.active = null), 200);
                             },
                         }"
                         class="contents"
@@ -66,7 +71,11 @@
                                                 @endif
                                                 {{ $item['title'] }}
                                             </x-ui.menubar-sub-trigger>
-                                            <x-ui.menubar-sub-content data-admin-bar>
+                                            <x-ui.menubar-sub-content
+                                                data-admin-bar
+                                                x-on:pointerenter="hoverOpen(id, $event)"
+                                                x-on:pointerleave="hoverClose(id, $event)"
+                                            >
                                                 @foreach ($item['children'] as $child)
                                                     <x-ui.menubar-item :href="$child['url']">
                                                         @if ($child['icon'])

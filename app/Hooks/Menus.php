@@ -181,39 +181,39 @@ class Menus
             return;
         }
 
-        $bar->add('my-sites', [
-            'label' => __('My Sites'),
+        $bar->add('sites', [
+            'label' => __('Sites'),
             'icon' => 'lucide-network',
             'position' => 0,
             'can' => fn (?User $user): bool => (bool) $user?->canManageSites(),
         ]);
 
         foreach ($sites as $site) {
-            $bar->add("my-sites.{$site->id}", [
+            $bar->add("sites.{$site->id}", [
                 'title' => fn (): string => $site->setting('site_name', $site->domain),
                 'icon' => 'app-logo-icon',
-                'parent' => 'my-sites',
+                'parent' => 'sites',
                 'position' => $site->id,
             ]);
-            $bar->add("my-sites.{$site->id}.dashboard", [
+            $bar->add("sites.{$site->id}.dashboard", [
                 'title' => __('Dashboard'),
                 'url' => $site->url('dashboard'),
                 'icon' => 'lucide-layout-dashboard',
-                'parent' => "my-sites.{$site->id}",
+                'parent' => "sites.{$site->id}",
             ]);
-            $bar->add("my-sites.{$site->id}.visit", [
+            $bar->add("sites.{$site->id}.visit", [
                 'title' => __('Visit'),
                 'url' => $site->url(),
                 'icon' => 'lucide-external-link',
-                'parent' => "my-sites.{$site->id}",
+                'parent' => "sites.{$site->id}",
             ]);
         }
 
-        $bar->add('my-sites.manage', [
+        $bar->add('sites.manage', [
             'title' => __('Manage Sites'),
             'url' => $sites->first()->url('dashboard/sites'),
             'icon' => 'lucide-settings',
-            'parent' => 'my-sites',
+            'parent' => 'sites',
             'position' => $sites->last()->id + 1,
         ]);
     }

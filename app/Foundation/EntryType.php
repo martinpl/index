@@ -3,6 +3,7 @@
 namespace App\Foundation;
 
 use App\Models\Entry;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class EntryType extends TypeRegistry
@@ -31,5 +32,25 @@ class EntryType extends TypeRegistry
             'menu_parent' => $config['menu_parent'] ?? null,
             'menu_position' => $config['menu_position'] ?? 10,
         ];
+    }
+
+    /**
+     * The entry types served on the site, leaving out internal ones, like layouts and media.
+     *
+     * @return Collection<string, array<string, mixed>>
+     */
+    public function withoutInternal(): Collection
+    {
+        return $this->list()->reject(fn (array $entryType): bool => (new $entryType['model'])->isInternal());
+    }
+
+    /**
+     * The editor locations of the entry types served on the site, for metaboxes shown in their editors only.
+     *
+     * @return list<string>
+     */
+    public function withoutInternalLocations(): array
+    {
+        return $this->withoutInternal()->map(fn (array $entryType): string => "entry.{$entryType['key']}")->values()->all();
     }
 }
