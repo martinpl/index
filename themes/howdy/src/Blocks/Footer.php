@@ -3,7 +3,8 @@
 namespace Howdy\Blocks;
 
 use App\Blocks\Block;
-use App\Schema\Links;
+use App\Entries\Menu;
+use App\Schema\MenuPicker;
 use App\Schema\Textarea;
 
 /**
@@ -29,7 +30,7 @@ class Footer extends Block
                 ->rows(2)
                 ->description(__('Defaults to the copyright of the site, like :copyright.', ['copyright' => static::copyright()]))
                 ->rules('string', 'max:1000'),
-            Links::make('links')->label(__('Links')),
+            MenuPicker::make('menu')->label(__('Menu')),
         ];
     }
 
@@ -39,5 +40,13 @@ class Footer extends Block
     public static function copyright(): string
     {
         return '© '.now()->year.' '.setting('site_name');
+    }
+
+    /**
+     * The chosen menu, or null when none is chosen or it was trashed or deleted.
+     */
+    public function menu(): ?Menu
+    {
+        return Menu::named($this->data['menu'] ?? null);
     }
 }

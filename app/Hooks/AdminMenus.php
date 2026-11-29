@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
-class Menus
+class AdminMenus
 {
     #[Action('admin-bar.menu')]
     public function adminBar(AdminBar $bar): void

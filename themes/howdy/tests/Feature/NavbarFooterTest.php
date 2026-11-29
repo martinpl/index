@@ -1,6 +1,7 @@
 <?php
 
 use App\Entries\Layout;
+use App\Entries\Menu;
 use App\Facades\Theme;
 use App\Models\Entry;
 use App\Models\Setting;
@@ -25,16 +26,17 @@ function aboutPage(array $blocks): Entry
     return Entry::factory()->published()->create(['type' => 'page', 'slug' => 'about', 'content' => $blocks]);
 }
 
-test('the navbar and the footer show their links, leaving out the ones the site may not link to', function (string $type) {
-    aboutPage([['type' => $type, 'data' => ['links' => [
-        ['label' => 'About', 'url' => '/about'],
-        ['label' => 'Script', 'url' => 'javascript:alert(1)'],
-    ]]]]);
+test('the navbar and the footer show the chosen menu, or no navigation without one', function (string $type) {
+    $menu = Menu::factory()->create(['content' => [['label' => 'About', 'url' => '/about', 'children' => []]]]);
+    $page = aboutPage([['type' => $type, 'data' => ['menu' => $menu->slug]]]);
 
     get('/about')
         ->assertOk()
-        ->assertSeeInOrder(["class=\"block-$type\"", '<a href="'.url('/about').'" aria-current="page">About</a>'], false)
-        ->assertDontSee(['>Script</a>', 'javascript:'], false);
+        ->assertSeeInOrder(["class=\"block-$type\"", '<nav aria-label=', '<a href="'.url('/about').'" aria-current="page">About</a>'], false);
+
+    $page->update(['content' => [['type' => $type]]]);
+
+    get('/about')->assertOk()->assertSee("class=\"block-$type\"", false)->assertDontSee('<nav', false);
 })->with(['navbar', 'footer']);
 
 test('the navbar leads home under the name of the site and the footer shows its copyright, unless given their own', function () {

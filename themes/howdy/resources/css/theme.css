@@ -57,6 +57,14 @@
     list-style: none;
 }
 
+/* Submenus stack under the item they are nested under. */
+.block-navbar li ul,
+.block-footer li ul {
+    flex-direction: column;
+    margin-top: 0.25rem;
+    padding-left: 1rem;
+}
+
 .block-navbar nav a,
 .block-footer nav a {
     color: inherit;

@@ -15,10 +15,15 @@ class HowdyServiceProvider extends PackageServiceProvider
 
         $this->addBlockTypes([Navbar::class, Footer::class]);
 
+        $this->addMenu('main', [
+            'name' => 'Main',
+            'items' => fn (): array => [['label' => __('Home'), 'url' => '/']],
+        ]);
+
         $this->addLayout('default', [
             'name' => 'Default',
             'content' => fn (): array => [
-                ['type' => Navbar::$type, 'data' => ['links' => [['label' => __('Home'), 'url' => '/']]]],
+                ['type' => Navbar::$type, 'data' => ['menu' => 'main']],
                 ['type' => 'content'],
                 ['type' => Footer::$type],
             ],

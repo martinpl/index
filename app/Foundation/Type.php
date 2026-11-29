@@ -8,7 +8,7 @@ use DomainException;
 use Illuminate\Support\Collection;
 use ReflectionClass;
 
-abstract class TypeRegistry
+abstract class Type
 {
     private array $types = [];
 

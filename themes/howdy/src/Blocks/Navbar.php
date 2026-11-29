@@ -3,7 +3,8 @@
 namespace Howdy\Blocks;
 
 use App\Blocks\Block;
-use App\Schema\Links;
+use App\Entries\Menu;
+use App\Schema\MenuPicker;
 use App\Schema\Text;
 
 /**
@@ -28,7 +29,15 @@ class Navbar extends Block
                 ->label(__('Title'))
                 ->description(__('Defaults to the name of the site.'))
                 ->rules('string', 'max:255'),
-            Links::make('links')->label(__('Links')),
+            MenuPicker::make('menu')->label(__('Menu')),
         ];
+    }
+
+    /**
+     * The chosen menu, or null when none is chosen or it was trashed or deleted.
+     */
+    public function menu(): ?Menu
+    {
+        return Menu::named($this->data['menu'] ?? null);
     }
 }

@@ -158,6 +158,7 @@ describe('in the dashboard', function () {
 
         expect($appearance['children']->pluck('title', 'url')->all())->toBe([
             route('dashboard.themes') => 'Themes',
+            route('dashboard.entries', 'menu') => 'Menus',
             route('dashboard.entries', 'layout') => 'Layouts',
         ])->and(DashboardMenu::tree()->pluck('key'))->not->toContain('entries.layout');
     });

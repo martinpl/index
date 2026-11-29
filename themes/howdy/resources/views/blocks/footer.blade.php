@@ -1,12 +1,8 @@
 <footer {{ $attributes }}>
     <p>{!! nl2br(e($text ?: $block::copyright())) !!}</p>
-    @if ($links)
+    @if ($items = $block->menu()?->items())
         <nav aria-label="{{ __('Footer') }}">
-            <ul>
-                @foreach ($links as $link)
-                    <li><x-link :$link /></li>
-                @endforeach
-            </ul>
+            <x-menu :$items />
         </nav>
     @endif
 </footer>

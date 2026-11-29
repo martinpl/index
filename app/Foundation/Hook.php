@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 use ReflectionClass;
 use ReflectionMethod;
 
-abstract class HookRegistry
+abstract class Hook
 {
     /**
      * @var array<string, array<int, list<callable|string>>>

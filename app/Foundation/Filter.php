@@ -2,7 +2,7 @@
 
 namespace App\Foundation;
 
-class Filter extends HookRegistry
+class Filter extends Hook
 {
     protected string $attribute = \App\Attributes\Filter::class;
 

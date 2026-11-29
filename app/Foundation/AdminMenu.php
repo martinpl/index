@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
-abstract class MenuRegistry
+abstract class AdminMenu
 {
     /**
      * @var array<string, array{key: string, title: string|Htmlable|Closure|null, url: string|Closure|null, label: string|null, icon: string|null, parent: string|null, position: int, can: string|Closure|null, align: string}>

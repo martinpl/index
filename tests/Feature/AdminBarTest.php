@@ -25,7 +25,7 @@ test('the new menu lists the entry types in the order of the dashboard menu, the
 
     $new = AdminBar::tree()->firstWhere('key', 'new');
 
-    expect($new['children']->pluck('title')->all())->toBe(['Page', 'Media', 'Section', 'Layout', 'User']);
+    expect($new['children']->pluck('title')->all())->toBe(['Page', 'Media', 'Section', 'Menu', 'Layout', 'User']);
 });
 
 test('the new menu links to adding a user for users who may manage them', function () {

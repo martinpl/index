@@ -13,6 +13,7 @@ use App\Facades\BlockType;
 use App\Facades\EntryType;
 use App\Facades\Filter;
 use App\Facades\Layouts;
+use App\Facades\Menus;
 use App\Facades\Metabox;
 use App\Facades\PageTemplates;
 use App\Facades\Settings;
@@ -81,6 +82,18 @@ abstract class PackageServiceProvider extends ServiceProvider
     protected function addLayout(string $key, array $config): void
     {
         Layouts::register($key, $config, static::owner());
+    }
+
+    /**
+     * Add a menu the site starts with, like a main one shown by the navbar, keyed by its slug and made of items, each a link
+     * with its `label` and `url`, or an `entry` ID with an optional `label` replacing the name of the entry, nesting its
+     * `children`. Users edit it among the menus of the site, which keeps the one it has when another package adds the same.
+     *
+     * @param  array{name?: string, items?: list<array<string, mixed>>|Closure(): list<array<string, mixed>>}  $config
+     */
+    protected function addMenu(string $key, array $config): void
+    {
+        Menus::register($key, $config, static::owner());
     }
 
     /**

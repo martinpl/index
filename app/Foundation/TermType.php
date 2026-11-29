@@ -7,7 +7,7 @@ use App\Models\Term;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
 
-class TermType extends TypeRegistry
+class TermType extends Type
 {
     protected string $model = Term::class;
 

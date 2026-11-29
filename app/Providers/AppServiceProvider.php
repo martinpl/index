@@ -9,6 +9,7 @@ use App\Blocks\Paragraph;
 use App\Blocks\Section as SectionBlock;
 use App\Entries\Layout;
 use App\Entries\Media;
+use App\Entries\Menu;
 use App\Entries\Page;
 use App\Entries\Section;
 use App\Facades\Action as ActionFacade;
@@ -24,6 +25,7 @@ use App\Foundation\DashboardMenu;
 use App\Foundation\EntryType;
 use App\Foundation\Filter;
 use App\Foundation\Layouts;
+use App\Foundation\Menus;
 use App\Foundation\Metabox;
 use App\Foundation\PageTemplates;
 use App\Foundation\Plugin;
@@ -31,8 +33,8 @@ use App\Foundation\Role;
 use App\Foundation\Settings;
 use App\Foundation\TermType;
 use App\Foundation\Theme;
+use App\Hooks\AdminMenus;
 use App\Hooks\Document;
-use App\Hooks\Menus;
 use App\Models\Entry;
 use App\Models\Site;
 use App\Models\Term;
@@ -77,6 +79,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(Metabox::class);
         $this->app->singleton(Assets::class);
         $this->app->singleton(Layouts::class);
+        $this->app->singleton(Menus::class);
         $this->app->singleton(PageTemplates::class);
         $this->app->scoped(SettingCache::class);
 
@@ -111,6 +114,7 @@ class AppServiceProvider extends ServiceProvider
         EntryTypeFacade::register(Page::class, [], 'core');
         EntryTypeFacade::register(Section::class, [], 'core');
         EntryTypeFacade::register(Layout::class, [], 'core');
+        EntryTypeFacade::register(Menu::class, [], 'core');
 
         $this->registerEntryMetaboxes();
 
@@ -124,7 +128,7 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('filter', fn (string $expression): string => "<?php echo \\App\\Facades\\Filter::apply($expression); ?>");
 
         ActionFacade::subscribe(Document::class);
-        ActionFacade::subscribe(Menus::class);
+        ActionFacade::subscribe(AdminMenus::class);
 
         Gate::before(fn (User $user, string $ability): ?bool => $user->hasAbility($ability) ?: null);
 

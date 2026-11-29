@@ -2,7 +2,7 @@
 
 namespace App\Foundation;
 
-class Action extends HookRegistry
+class Action extends Hook
 {
     protected string $attribute = \App\Attributes\Action::class;
 

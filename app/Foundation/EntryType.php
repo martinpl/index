@@ -6,7 +6,7 @@ use App\Models\Entry;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
-class EntryType extends TypeRegistry
+class EntryType extends Type
 {
     protected string $model = Entry::class;
 
