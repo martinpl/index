@@ -311,6 +311,20 @@ class AdminMenus
             'can' => 'users.manage',
         ]);
 
+        $menu->add('tools', [
+            'title' => __('Tools'),
+            'icon' => 'lucide-wrench',
+            'position' => 95,
+            'can' => 'jobs.manage',
+        ]);
+        $menu->add('tools.jobs', [
+            'title' => __('Jobs'),
+            'url' => route('dashboard.jobs'),
+            'parent' => 'tools',
+            'position' => 0,
+            'can' => 'jobs.manage',
+        ]);
+
         $pages = $this->settingsPages();
 
         if ($pages->isNotEmpty()) {

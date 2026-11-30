@@ -62,11 +62,13 @@ class Plugin extends Package
     public function activate(string $name): void
     {
         Setting::set(self::activePlugins, array_unique([...$this->active(), $name]), 'core', autoload: true);
+        $this->restartQueueWorkers();
     }
 
     public function deactivate(string $name): void
     {
         Setting::set(self::activePlugins, array_diff($this->active(), [$name]), 'core', autoload: true);
+        $this->restartQueueWorkers();
     }
 
     protected function directory(): string

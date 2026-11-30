@@ -13,6 +13,8 @@ use App\Support\SettingCache;
 use Composer\Autoload\ClassLoader;
 use DomainException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
@@ -56,6 +58,15 @@ abstract class Package
     public function skip(): void
     {
         $this->skipped = true;
+    }
+
+    /**
+     * Ask the queue workers of the site to restart once they finish their current job, like `queue:restart` does, as they
+     * boot the active plugins and theme only when they start, and would otherwise keep running jobs without the changes.
+     */
+    protected function restartQueueWorkers(): void
+    {
+        Cache::forever('illuminate:queue:restart', Date::now()->getTimestamp());
     }
 
     public function delete(string $name): void

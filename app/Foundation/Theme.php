@@ -47,12 +47,14 @@ class Theme extends Package
     public function activate(string $name): void
     {
         Setting::set(self::activeTheme, $name, 'core', autoload: true);
+        $this->restartQueueWorkers();
     }
 
     public function deactivate(string $name): void
     {
         if ($this->isActive($name)) {
             Setting::forget(self::activeTheme);
+            $this->restartQueueWorkers();
         }
     }
 

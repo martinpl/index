@@ -1,8 +1,11 @@
 <?php
 
 use App\Facades\Plugin;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+
+use function Pest\Laravel\travelTo;
 
 /**
  * Install a plugin whose provider's `bootstrap()` method marks the config with its slug.
@@ -64,4 +67,16 @@ test('does not call the bootstrap method of plugins when they are skipped', func
     Plugin::bootstrap();
 
     expect(config('bootstrapped.early-bird'))->toBeNull();
+});
+
+test('asks the queue workers to restart when a plugin is activated or deactivated, as they boot the active plugins once', function () {
+    travelTo(now()->setDate(2026, 11, 7)->setTime(13, 5));
+    Plugin::activate('blog');
+
+    expect(Cache::get('illuminate:queue:restart'))->toBe(now()->getTimestamp());
+
+    travelTo(now()->addMinute());
+    Plugin::deactivate('blog');
+
+    expect(Cache::get('illuminate:queue:restart'))->toBe(now()->getTimestamp());
 });

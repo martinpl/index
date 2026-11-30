@@ -48,18 +48,18 @@ test('registering a duplicate menu item throws', function () {
 
 test('an item without a url links to its first visible child', function () {
     actingAs(User::factory()->create());
-    DashboardMenu::add('tools', ['title' => 'Tools']);
+    DashboardMenu::add('reports', ['title' => 'Reports']);
     DashboardMenu::add('secret', [
         'title' => 'Secret',
         'url' => '/secret',
-        'parent' => 'tools',
+        'parent' => 'reports',
         'position' => 0,
         'can' => fn (User $user) => false,
     ]);
-    DashboardMenu::add('import', ['title' => 'Import', 'url' => '/import', 'parent' => 'tools', 'position' => 20]);
-    DashboardMenu::add('export', ['title' => 'Export', 'url' => '/export', 'parent' => 'tools', 'position' => 5]);
+    DashboardMenu::add('import', ['title' => 'Import', 'url' => '/import', 'parent' => 'reports', 'position' => 20]);
+    DashboardMenu::add('export', ['title' => 'Export', 'url' => '/export', 'parent' => 'reports', 'position' => 5]);
 
-    $tools = DashboardMenu::tree()->firstWhere('key', 'tools');
+    $reports = DashboardMenu::tree()->firstWhere('key', 'reports');
 
-    expect($tools['url'])->toBe('/export');
+    expect($reports['url'])->toBe('/export');
 });
