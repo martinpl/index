@@ -22,6 +22,7 @@ use App\Models\Entry;
 use App\Models\Term;
 use App\Schema\Component;
 use Closure;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\ServiceProvider;
@@ -159,5 +160,17 @@ abstract class PackageServiceProvider extends ServiceProvider
             Action::subscribe($class);
             Filter::subscribe($class);
         }
+    }
+
+    /**
+     * Add tasks to the schedule of the sites the package is active on, like a command running daily, which `index:schedule`
+     * runs every minute. Users see them, and run them now, in the scheduled tasks of the dashboard, telling them apart by
+     * their name, so give a name to the closures and to the tasks that may not overlap.
+     *
+     * @param  Closure(Schedule): void  $callback
+     */
+    protected function addSchedule(Closure $callback): void
+    {
+        $this->callAfterResolving(Schedule::class, $callback);
     }
 }

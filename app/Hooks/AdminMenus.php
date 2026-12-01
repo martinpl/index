@@ -315,7 +315,7 @@ class AdminMenus
             'title' => __('Tools'),
             'icon' => 'lucide-wrench',
             'position' => 95,
-            'can' => 'jobs.manage',
+            'can' => fn (): bool => Gate::any(['jobs.manage', 'schedule.manage']),
         ]);
         $menu->add('tools.jobs', [
             'title' => __('Jobs'),
@@ -323,6 +323,13 @@ class AdminMenus
             'parent' => 'tools',
             'position' => 0,
             'can' => 'jobs.manage',
+        ]);
+        $menu->add('tools.schedule', [
+            'title' => __('Schedule'),
+            'url' => route('dashboard.schedule'),
+            'parent' => 'tools',
+            'position' => 10,
+            'can' => 'schedule.manage',
         ]);
 
         $pages = $this->settingsPages();

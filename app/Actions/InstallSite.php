@@ -52,6 +52,7 @@ class InstallSite
             'themes.manage',
             'plugins.manage',
             'jobs.manage',
+            'schedule.manage',
             'settings.manage',
             ...$site->isMain() ? ['sites.manage'] : [],
         ]);

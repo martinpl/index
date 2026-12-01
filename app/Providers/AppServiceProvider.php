@@ -42,14 +42,21 @@ use App\Models\User;
 use App\Schema\MediaPicker;
 use App\Schema\Textarea;
 use App\Settings\General;
+use App\Support\Scheduler;
 use App\Support\SettingCache;
 use Carbon\CarbonImmutable;
 use Cn\TailwindMerge;
 use Illuminate\Console\Application as Artisan;
+use Illuminate\Console\Events\ScheduledBackgroundTaskFinished;
+use Illuminate\Console\Events\ScheduledTaskFailed;
+use Illuminate\Console\Events\ScheduledTaskFinished;
+use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
@@ -131,6 +138,8 @@ class AppServiceProvider extends ServiceProvider
         ActionFacade::subscribe(AdminMenus::class);
 
         Gate::before(fn (User $user, string $ability): ?bool => $user->hasAbility($ability) ?: null);
+
+        $this->recordScheduledTasks();
 
         if ($this->app->runningInConsole()) {
             $this->linkPackages();
@@ -234,7 +243,18 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Make the site given by the "--site" option, or the main site, current.
+     * Record the last run of every task of the site's schedule.
+     */
+    protected function recordScheduledTasks(): void
+    {
+        Event::listen(ScheduledTaskStarting::class, [Scheduler::class, 'recordStarting']);
+        Event::listen(ScheduledTaskFinished::class, [Scheduler::class, 'recordFinished']);
+        Event::listen(ScheduledBackgroundTaskFinished::class, [Scheduler::class, 'recordBackgroundFinished']);
+        Event::listen(ScheduledTaskFailed::class, [Scheduler::class, 'recordFailed']);
+    }
+
+    /**
+     * Make the site given by the "--site" option or the `INDEX_SITE` environment variable, or the main site, current.
      */
     protected function bootConsoleSite(): void
     {
@@ -247,8 +267,12 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $input = new ArgvInput;
-        if ($site = $input->getParameterOption('--site')) {
+        if ($site = $input->getParameterOption('--site') ?: Env::get('INDEX_SITE')) {
             Site::findOrFail($site)->makeCurrent();
+
+            // Processes inherit the environment, so the commands they start without `--site`, like scheduled ones, run on the site too.
+            putenv("INDEX_SITE=$site");
+            $_ENV['INDEX_SITE'] = $_SERVER['INDEX_SITE'] = $site;
         } elseif (rescue(fn () => Schema::hasTable('sites'), false, false)) {
             Site::find(1)?->makeCurrent();
         }
