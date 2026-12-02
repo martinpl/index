@@ -4,6 +4,7 @@ namespace App\Foundation;
 
 use App\Models\Setting;
 use DomainException;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -78,5 +79,13 @@ class Theme extends Package
         }
 
         return $class;
+    }
+
+    /**
+     * The URL of the theme's `public/screenshot.png`, previewing it in the dashboard, or null when it has none.
+     */
+    public function screenshot(string $name): ?string
+    {
+        return File::isFile($this->path($name).'/public/screenshot.png') ? asset($this->directory()."/$name/screenshot.png") : null;
     }
 }

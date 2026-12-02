@@ -44,6 +44,16 @@ class Column
     protected ?Closure $render = null;
 
     /**
+     * @var (Closure(mixed): (Htmlable|string|null))|null
+     */
+    protected ?Closure $image = null;
+
+    /**
+     * @var (Closure(mixed): (Htmlable|string|null))|null
+     */
+    protected ?Closure $description = null;
+
+    /**
      * @var (Closure(mixed): ?string)|null
      */
     protected ?Closure $url = null;
@@ -193,6 +203,41 @@ class Column
         $this->render = $render;
 
         return $this;
+    }
+
+    /**
+     * Show the image the callback returns for the record before the content of the cell,
+     * also previewing the record's card in a grid when it is the first column.
+     *
+     * @param  Closure(mixed): (Htmlable|string|null)  $image
+     */
+    public function image(Closure $image): static
+    {
+        $this->image = $image;
+
+        return $this;
+    }
+
+    public function getImage(mixed $record): Htmlable|string|null
+    {
+        return $this->image ? ($this->image)($record) : null;
+    }
+
+    /**
+     * Show the description the callback returns for the record below the content of the cell, like a file name.
+     *
+     * @param  Closure(mixed): (Htmlable|string|null)  $description
+     */
+    public function description(Closure $description): static
+    {
+        $this->description = $description;
+
+        return $this;
+    }
+
+    public function getDescription(mixed $record): Htmlable|string|null
+    {
+        return $this->description ? ($this->description)($record) : null;
     }
 
     /**

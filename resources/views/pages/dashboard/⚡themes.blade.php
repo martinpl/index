@@ -8,6 +8,7 @@ use App\Listing\WithListing;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\HtmlString;
 use Livewire\Component;
 
 new class extends Component
@@ -38,6 +39,9 @@ new class extends Component
                 ->sortable()
                 ->searchable()
                 ->hideable(false)
+                ->image(fn (array $theme): HtmlString => new HtmlString(($screenshot = Theme::screenshot($theme['slug']))
+                    ? '<img src="'.e($screenshot).'" alt="" loading="lazy" class="object-cover object-top" />'
+                    : '<span class="text-muted-foreground flex items-center justify-center">'.svg('lucide-palette', 'size-1/2 max-h-12 max-w-12')->toHtml().'</span>'))
                 ->states(fn (array $theme): array => [when($theme['status'] === 'active', __('Active'))]),
             Column::make('description')->label(__('Description'))->searchable(),
             Column::make('version')->label(__('Version')),
@@ -68,7 +72,7 @@ new class extends Component
 
     protected function configure(Listing $listing): void
     {
-        $listing->defaultSort('name');
+        $listing->defaultSort('name')->layouts(['grid', 'table']);
     }
 
     public function render(): View

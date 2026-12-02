@@ -206,7 +206,9 @@ new class extends Component
             @else
                 <x-ui.dialog-header>
                     <x-ui.dialog-title>{{ __('Job not found') }}</x-ui.dialog-title>
-                    <x-ui.dialog-description>{{ __('The job has run or been deleted since.') }}</x-ui.dialog-description>
+                    <x-ui.dialog-description>
+                        {{ __('The job has run or been deleted since.') }}
+                    </x-ui.dialog-description>
                 </x-ui.dialog-header>
             @endif
         </x-ui.dialog-content>

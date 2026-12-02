@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Number;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -178,12 +177,8 @@ new class extends Component
                 ->sortable()
                 ->searchable()
                 ->hideable(false)
-                ->render(fn (Media $media): HtmlString => new HtmlString(
-                    '<div class="flex items-center gap-3">'
-                    .view('components.media.thumbnail', ['media' => $media, 'class' => 'size-12'])->render()
-                    .'<div class="flex min-w-0 flex-col"><span class="truncate">'.e($media->name).'</span>'
-                    .'<span class="text-muted-foreground truncate text-xs font-normal">'.e($media->fileName()).'</span></div></div>'
-                )),
+                ->image(fn (Media $media): View => view('components.media.thumbnail', ['media' => $media]))
+                ->description(fn (Media $media): string => $media->fileName()),
             Column::make('mime_type')->label(__('Type'))->render(fn (Media $media): string => $media->mimeType()),
             Column::make('user')->label(__('Author'))->render(fn (Media $media): ?string => $media->user?->name),
             Column::make('size')->label(__('Size'))->render(fn (Media $media): ?string => $media->fileSize() === null ? null : Number::fileSize($media->fileSize(), 1)),
@@ -224,7 +219,7 @@ new class extends Component
 
     protected function configure(Listing $listing): void
     {
-        $listing->defaultSort('date', 'desc');
+        $listing->defaultSort('date', 'desc')->layouts(['grid', 'table']);
     }
 
     public function render(): View

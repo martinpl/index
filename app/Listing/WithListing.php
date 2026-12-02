@@ -37,6 +37,9 @@ trait WithListing
 
     public ?int $perPage = null;
 
+    #[Url]
+    public ?string $layout = null;
+
     /**
      * @var list<string>
      */
@@ -108,6 +111,8 @@ trait WithListing
             $records = $this->getListing()->paginate($this->getListingState());
         }
 
+        $state = $this->getListing()->resolveState($this->getListingState());
+
         $view->with('listing', [
             'records' => $records,
             'columns' => $this->getListing()->getColumns(),
@@ -116,10 +121,11 @@ trait WithListing
             'tabs' => $this->getListing()->getTabs(),
             'state' => [
                 'counts' => $this->getListing()->counts(),
-                ...$this->getListing()->resolveState($this->getListingState()),
+                ...$state,
                 'perPageOptions' => $this->getListing()->getPerPageOptions(),
+                'layouts' => $this->getListing()->getLayouts(),
                 'reorderColumn' => $this->getListing()->getReorderColumn(),
-                'isReorderable' => $this->getListing()->isReorderable($this->getListing()->resolveState($this->getListingState())),
+                'isReorderable' => $state['layout'] === 'table' && $this->getListing()->isReorderable($state),
                 'hiddenColumns' => $this->hiddenColumns,
                 'selected' => $this->selected,
             ],
@@ -218,7 +224,7 @@ trait WithListing
     }
 
     /**
-     * @return array{tab: string|null, search: string, sort: string|null, direction: string|null, filters: array<string, string>, perPage: int|null}
+     * @return array{tab: string|null, search: string, sort: string|null, direction: string|null, filters: array<string, string>, perPage: int|null, layout: string|null}
      */
     protected function getListingState(): array
     {
@@ -229,6 +235,7 @@ trait WithListing
             'direction' => $this->direction,
             'filters' => $this->filters,
             'perPage' => $this->perPage,
+            'layout' => $this->layout,
         ];
     }
 }

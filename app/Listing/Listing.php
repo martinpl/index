@@ -12,6 +12,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Conditionable;
 use Illuminate\Support\Traits\Macroable;
+use InvalidArgumentException;
 use LogicException;
 
 /**
@@ -19,7 +20,7 @@ use LogicException;
  *
  * The records come from an Eloquent query, or from a collection keyed by record key, like the installed plugins.
  *
- * @phpstan-type State array{tab?: string|null, search?: string, sort?: string|null, direction?: string|null, filters?: array<string, mixed>, perPage?: int|null}
+ * @phpstan-type State array{tab?: string|null, search?: string, sort?: string|null, direction?: string|null, filters?: array<string, mixed>, perPage?: int|null, layout?: string|null}
  */
 class Listing
 {
@@ -53,6 +54,11 @@ class Listing
     protected array $reorderThenBy = [];
 
     protected int $perPage = 20;
+
+    /**
+     * @var non-empty-list<'table'|'grid'>
+     */
+    protected array $layouts = ['table'];
 
     /**
      * @var list<int>
@@ -200,6 +206,29 @@ class Listing
     }
 
     /**
+     * The layouts the records may be shown in, a `table` or a `grid` of cards each previewed by the image of the first column
+     * and titled by its content and description. The first layout is shown by default.
+     *
+     * @param  list<'table'|'grid'>  $layouts
+     */
+    public function layouts(array $layouts): static
+    {
+        throw_if(array_diff($layouts, ['table', 'grid']) || ! $layouts, InvalidArgumentException::class, 'Listings may only be shown as a table or grid.');
+
+        $this->layouts = array_values(array_unique($layouts));
+
+        return $this;
+    }
+
+    /**
+     * @return non-empty-list<'table'|'grid'>
+     */
+    public function getLayouts(): array
+    {
+        return $this->layouts;
+    }
+
+    /**
      * @param  list<int>|null  $options
      */
     public function perPage(int $perPage, ?array $options = null): static
@@ -222,7 +251,7 @@ class Listing
      * The state with every value the listing does not support replaced by its default.
      *
      * @param  State  $state
-     * @return array{tab: string|null, search: string, sort: string|null, direction: 'asc'|'desc', filters: array<string, string>, perPage: int}
+     * @return array{tab: string|null, search: string, sort: string|null, direction: 'asc'|'desc', filters: array<string, string>, perPage: int, layout: 'table'|'grid'}
      */
     public function resolveState(array $state): array
     {
@@ -243,6 +272,7 @@ class Listing
                     && array_key_exists($value, $this->getColumn($name)->getOptions()))
                 ->all(),
             'perPage' => in_array($state['perPage'] ?? null, $this->perPageOptions, true) ? $state['perPage'] : $this->perPage,
+            'layout' => in_array($state['layout'] ?? null, $this->layouts, true) ? $state['layout'] : $this->layouts[0],
         ];
     }
 

@@ -65,6 +65,23 @@ class ReorderablePluginListing extends PluginListing
     }
 }
 
+class GridPluginListing extends PluginListing
+{
+    protected function columns(): array
+    {
+        return [
+            Column::make('name')
+                ->image(fn (array $plugin): string => "Preview of {$plugin['name']}")
+                ->description(fn (array $plugin): string => "About {$plugin['name']}"),
+        ];
+    }
+
+    protected function configure(Listing $listing): void
+    {
+        $listing->layouts(['table', 'grid']);
+    }
+}
+
 test('lists a collection with tabs, search and sorting', function () {
     Livewire::test(PluginListing::class)
         ->assertSeeInOrder(['All', '3', 'Active', '1'])
@@ -138,3 +155,24 @@ test('columns link their content and follow it by the non-empty states', functio
         ->toBe('<a href="/plugins/seo" wire:navigate class="hover:underline">&lt;b&gt;SEO&lt;/b&gt;</a> <span class="text-muted-foreground">— Plugin</span>')
         ->and(Column::make('name')->getContent(['name' => 'Blog']))->toBe('Blog');
 });
+
+test('shows the records as a grid of cards previewed by the image of the first column when the listing allows it', function () {
+    Livewire::test(PluginListing::class)
+        ->set('layout', 'grid')
+        ->assertSeeHtml('wire:key="listing-row-blog"')
+        ->assertDontSeeHtml('wire:key="listing-card-blog"');
+
+    Livewire::test(GridPluginListing::class)
+        ->assertSeeHtml('wire:key="listing-row-blog"')
+        ->assertSeeInOrder(['Preview of Blog', 'Blog', 'About Blog'])
+        ->set('layout', 'grid')
+        ->assertDontSeeHtml('wire:key="listing-row-blog"')
+        ->assertSeeHtml('wire:key="listing-card-blog"')
+        ->assertSeeInOrder(['Preview of Blog', 'Blog', 'About Blog'])
+        ->set('layout', 'sideways')
+        ->assertSeeHtml('wire:key="listing-row-blog"');
+});
+
+test('refuses layouts other than a table or grid', function () {
+    Listing::make(fn (): Collection => collect())->layouts(['table', 'list']);
+})->throws(InvalidArgumentException::class);

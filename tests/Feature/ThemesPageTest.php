@@ -35,9 +35,21 @@ test('users without the ability cannot manage themes', function () {
 });
 
 test('lists the installed themes, marking the active one', function () {
-    get(route('dashboard.themes'))
+    get(route('dashboard.themes', ['layout' => 'table']))
         ->assertOk()
         ->assertSeeInOrder(['Classic', 'A &lt;b&gt;timeless&lt;/b&gt; theme.', '2.1.0', 'Howdy', '— Active', 'The default theme.', '1.0.0'], false);
+});
+
+test('shows the themes as a grid of cards by default, previewed by their screenshot', function () {
+    File::ensureDirectoryExists(base_path('themes/classic/public'));
+    File::put(base_path('themes/classic/public/screenshot.png'), '');
+
+    get(route('dashboard.themes'))
+        ->assertOk()
+        ->assertSee('wire:key="listing-card-classic"', false)
+        ->assertSee('src="'.asset('themes/classic/screenshot.png').'"', false)
+        ->assertDontSee(asset('themes/howdy/screenshot.png'))
+        ->assertSeeInOrder(['Classic', 'Howdy', '— Active']);
 });
 
 test('activates a theme, replacing the active one', function () {
