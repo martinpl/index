@@ -94,15 +94,28 @@
             <x-schema :$schema :values="$block['data']" :path="'blocks.'.$index.'.data'" />
         @endif
 
-        <x-ui.separator />
-
-        <x-ui.field-set>
-            <x-ui.field-legend>{{ __('Advanced') }}</x-ui.field-legend>
-            <x-schema
-                :schema="BlockType::attributeSchema()"
-                :values="$block['attributes'] ?? []"
-                :path="'blocks.'.$index.'.attributes'"
-            />
-        </x-ui.field-set>
+        <x-ui.collapsible
+            wire:key="settings-{{ $block['id'] }}-advanced"
+            class="group/collapsible -mx-4 border-t px-4 pt-4"
+            x-bind:data-state="open ? 'open' : 'closed'"
+            :open="(bool) array_filter($block['attributes'] ?? [], filled(...)) || $errors->has('blocks.'.$index.'.attributes.*')"
+        >
+            <x-ui.sidebar-group-label
+                class="group/label text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground w-full text-sm"
+                x-on:click="open = ! open"
+                x-bind:data-state="open ? 'open' : 'closed'"
+                role="button"
+            >
+                {{ __('Advanced') }}
+                <x-lucide-chevron-right class="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+            </x-ui.sidebar-group-label>
+            <x-ui.collapsible-content class="mt-2 flex flex-col gap-4">
+                <x-schema
+                    :schema="BlockType::attributeSchema()"
+                    :values="$block['attributes'] ?? []"
+                    :path="'blocks.'.$index.'.attributes'"
+                />
+            </x-ui.collapsible-content>
+        </x-ui.collapsible>
     </div>
 @endif

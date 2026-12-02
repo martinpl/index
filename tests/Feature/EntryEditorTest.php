@@ -183,6 +183,19 @@ test('stores the HTML ID and CSS classes of blocks as their attributes', functio
     expect($block->attributes)->toBe(['id' => 'team', 'class' => 'lead']);
 });
 
+test('opens the advanced box of the selected block only when its attributes are set or invalid', function () {
+    $isAdvancedOpen = fn (Testable $editor): bool => (bool) preg_match('/x-data="\{ open: true \}"[^>]*wire:key="settings-[^"]+-advanced"/', $editor->html());
+
+    $editor = entryEditor()->call('addBlock', 'paragraph');
+    expect($isAdvancedOpen($editor))->toBeFalse();
+
+    $editor->set('blocks.0.attributes.class', 'lead');
+    expect($isAdvancedOpen($editor))->toBeTrue();
+
+    $editor->set('blocks.0.attributes.class', '')->set('blocks.0.attributes.id', '1team')->call('save')->assertHasErrors('blocks.0.attributes.id');
+    expect($isAdvancedOpen($editor))->toBeTrue();
+});
+
 test('cannot add blocks of unregistered types', function () {
     entryEditor()->call('addBlock', 'gallery')->assertNotFound();
 });
