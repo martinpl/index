@@ -7,8 +7,8 @@ use App\Blocks\Heading;
 use App\Blocks\Image;
 use App\Blocks\Paragraph;
 use App\Blocks\Section as SectionBlock;
+use App\Entries\File;
 use App\Entries\Layout;
-use App\Entries\Media;
 use App\Entries\Menu;
 use App\Entries\Page;
 use App\Entries\Section;
@@ -39,7 +39,7 @@ use App\Models\Entry;
 use App\Models\Site;
 use App\Models\Term;
 use App\Models\User;
-use App\Schema\MediaPicker;
+use App\Schema\FilePicker;
 use App\Schema\Textarea;
 use App\Settings\General;
 use App\Support\Scheduler;
@@ -117,7 +117,7 @@ class AppServiceProvider extends ServiceProvider
             'user' => User::class,
         ]);
 
-        EntryTypeFacade::register(Media::class, [], 'core');
+        EntryTypeFacade::register(File::class, [], 'core');
         EntryTypeFacade::register(Page::class, [], 'core');
         EntryTypeFacade::register(Section::class, [], 'core');
         EntryTypeFacade::register(Layout::class, [], 'core');
@@ -174,7 +174,7 @@ class AppServiceProvider extends ServiceProvider
     {
         MetaboxFacade::register('thumbnail', [
             'schema' => fn (): array => [
-                MediaPicker::make('thumbnail')
+                FilePicker::make('thumbnail')
                     ->label(__('Thumbnail'))
                     ->type('image'),
             ],

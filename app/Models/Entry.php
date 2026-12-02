@@ -232,7 +232,7 @@ class Entry extends Model
     }
 
     /**
-     * The ID of the media file chosen to represent the entry, like in lists of entries, or null when none is chosen.
+     * The ID of the file chosen to represent the entry, like in lists of entries, or null when none is chosen.
      */
     public function thumbnail(): ?int
     {

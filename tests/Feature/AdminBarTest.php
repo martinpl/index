@@ -21,11 +21,11 @@ test('the new menu links to adding an entry of each type the user may manage', f
 });
 
 test('the new menu lists the entry types in the order of the dashboard menu, then users', function () {
-    actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage', 'entries.media.manage', 'themes.manage', 'users.manage']));
+    actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage', 'entries.file.manage', 'themes.manage', 'users.manage']));
 
     $new = AdminBar::tree()->firstWhere('key', 'new');
 
-    expect($new['children']->pluck('title')->all())->toBe(['Page', 'Media', 'Section', 'Menu', 'Layout', 'User']);
+    expect($new['children']->pluck('title')->all())->toBe(['Page', 'File', 'Section', 'Menu', 'Layout', 'User']);
 });
 
 test('the new menu links to adding a user for users who may manage them', function () {

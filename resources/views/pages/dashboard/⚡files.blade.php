@@ -1,7 +1,7 @@
 <?php
 
-use App\Actions\StoreMedia;
-use App\Entries\Media;
+use App\Actions\StoreFile;
+use App\Entries\File;
 use App\Facades\EntryType;
 use App\Listing\Action;
 use App\Listing\Column;
@@ -30,49 +30,49 @@ new class extends Component
     use WithSchema;
 
     /**
-     * The files being added to the media library.
+     * The files being added to the file library.
      *
      * @var list<TemporaryUploadedFile>
      */
     public array $uploads = [];
 
     /**
-     * The ID of the media file being edited, or null when editing none.
+     * The ID of the file being edited, or null when editing none.
      */
     public ?int $editing = null;
 
     /**
-     * Whether the dropzone starts shown, as when the media library is opened at its create URL.
+     * Whether the dropzone starts shown, as when the file library is opened at its create URL.
      */
     #[Locked]
     public bool $adding = false;
 
     /**
-     * Mount the media library, showing the dropzone at its create URL, or editing the given media file at its edit URL.
+     * Mount the file library, showing the dropzone at its create URL, or editing the given file at its edit URL.
      */
     public function mount(?string $entry = null): void
     {
         $this->adding = request()->routeIs('dashboard.entries.create');
 
         if ($entry) {
-            $this->fillForm(Media::findOrFail($entry));
+            $this->fillForm(File::findOrFail($entry));
         }
     }
 
     public function booted(): void
     {
-        abort_unless(Gate::allows(EntryType::get(Media::$type)['can']), 403);
+        abort_unless(Gate::allows(EntryType::get(File::$type)['can']), 403);
     }
 
     /**
-     * Add the uploaded files to the media library as soon as they are uploaded.
+     * Add the uploaded files to the file library as soon as they are uploaded.
      */
-    public function updatedUploads(StoreMedia $storeMedia): void
+    public function updatedUploads(StoreFile $storeFile): void
     {
-        $this->validate(['uploads.*' => Media::uploadRules()], [], ['uploads.*' => __('file')]);
+        $this->validate(['uploads.*' => File::uploadRules()], [], ['uploads.*' => __('file')]);
 
-        foreach ($this->uploads as $file) {
-            $storeMedia($file, ['user_id' => Auth::id()]);
+        foreach ($this->uploads as $upload) {
+            $storeFile($upload, ['user_id' => Auth::id()]);
         }
 
         $this->dispatch('toast', type: 'success', title: trans_choice(':count file uploaded.|:count files uploaded.', count($this->uploads)));
@@ -81,27 +81,27 @@ new class extends Component
     }
 
     /**
-     * Validate and store the details of the media file being edited.
+     * Validate and store the details of the file being edited.
      */
     public function save(): void
     {
-        $media = $this->editedMedia ?? abort(404);
+        $file = $this->editedFile ?? abort(404);
 
         $values = $this->validateValues();
 
-        $media->update(['name' => $values['name']]);
+        $file->update(['name' => $values['name']]);
 
-        if ($media->isImage()) {
-            $media->setMeta('alt', $values['alt'], 'core');
+        if ($file->isImage()) {
+            $file->setMeta('alt', $values['alt'], 'core');
         }
 
-        $this->dispatch('toast', type: 'success', title: __('Media updated.'));
+        $this->dispatch('toast', type: 'success', title: __('File updated.'));
 
         $this->resetForm();
     }
 
     /**
-     * Stop editing the media file.
+     * Stop editing the file.
      */
     public function resetForm(): void
     {
@@ -110,19 +110,19 @@ new class extends Component
     }
 
     /**
-     * Fill the form with the details of the given media file, or empty it when editing none.
+     * Fill the form with the details of the given file, or empty it when editing none.
      */
-    protected function fillForm(?Media $media = null): void
+    protected function fillForm(?File $file = null): void
     {
-        $this->editing = $media?->getKey();
-        unset($this->editedMedia);
-        $this->fillValues($media ? ['name' => $media->name, 'alt' => $media->alt()] : []);
+        $this->editing = $file?->getKey();
+        unset($this->editedFile);
+        $this->fillValues($file ? ['name' => $file->name, 'alt' => $file->alt()] : []);
     }
 
     #[Computed]
-    public function editedMedia(): ?Media
+    public function editedFile(): ?File
     {
-        return $this->editing ? Media::with(['meta', 'user'])->findOrFail($this->editing) : null;
+        return $this->editing ? File::with(['meta', 'user'])->findOrFail($this->editing) : null;
     }
 
     /**
@@ -139,16 +139,16 @@ new class extends Component
                 ->label(__('Alternative text'))
                 ->description(__('Describes the image for people who cannot see it.'))
                 ->rules('string', 'max:255')
-                ->visible(fn (): bool => (bool) $this->editedMedia?->isImage()),
+                ->visible(fn (): bool => (bool) $this->editedFile?->isImage()),
         ];
     }
 
     /**
-     * @return Builder<Media>
+     * @return Builder<File>
      */
     protected function records(): Builder
     {
-        return Media::with(['meta', 'user']);
+        return File::with(['meta', 'user']);
     }
 
     /**
@@ -162,7 +162,7 @@ new class extends Component
             Tab::make('all')->label(__('All')),
             ...array_map(fn (string $type): Tab => Tab::make($type)
                 ->label($labels[$type])
-                ->query(fn (Builder $query) => $query->ofType($type)), Media::TYPES),
+                ->query(fn (Builder $query) => $query->ofType($type)), File::TYPES),
         ];
     }
 
@@ -177,11 +177,11 @@ new class extends Component
                 ->sortable()
                 ->searchable()
                 ->hideable(false)
-                ->image(fn (Media $media): View => view('components.media.thumbnail', ['media' => $media]))
-                ->description(fn (Media $media): string => $media->fileName()),
-            Column::make('mime_type')->label(__('Type'))->render(fn (Media $media): string => $media->mimeType()),
-            Column::make('user')->label(__('Author'))->render(fn (Media $media): ?string => $media->user?->name),
-            Column::make('size')->label(__('Size'))->render(fn (Media $media): ?string => $media->fileSize() === null ? null : Number::fileSize($media->fileSize(), 1)),
+                ->image(fn (File $file): View => view('components.file.thumbnail', ['file' => $file]))
+                ->description(fn (File $file): string => $file->fileName()),
+            Column::make('mime_type')->label(__('Type'))->render(fn (File $file): string => $file->mimeType()),
+            Column::make('user')->label(__('Author'))->render(fn (File $file): ?string => $file->user?->name),
+            Column::make('size')->label(__('Size'))->render(fn (File $file): ?string => $file->fileSize() === null ? null : Number::fileSize($file->fileSize(), 1)),
             Column::make('date')->label(__('Uploaded'))->sortable()->date(),
         ];
     }
@@ -195,25 +195,25 @@ new class extends Component
             Action::make('edit')
                 ->label(__('Edit'))
                 ->icon('lucide-pencil')
-                ->handle(fn (Collection $mediaItems) => $this->fillForm($mediaItems->first())),
+                ->handle(fn (Collection $files) => $this->fillForm($files->first())),
             Action::make('view')
                 ->label(__('View'))
                 ->icon('lucide-external-link')
-                ->url(fn (Media $media): string => $media->url()),
+                ->url(fn (File $file): string => $file->url()),
             Action::make('delete')
                 ->label(__('Delete permanently'))
                 ->icon('lucide-trash-2')
                 ->destructive()
                 ->bulk()
                 ->confirm(__('Are you sure you want to permanently delete the selected files?'))
-                ->handle(function (Collection $mediaItems): void {
-                    $mediaItems->each->delete();
+                ->handle(function (Collection $files): void {
+                    $files->each->delete();
 
-                    if ($this->editing && $mediaItems->has($this->editing)) {
+                    if ($this->editing && $files->has($this->editing)) {
                         $this->resetForm();
                     }
                 })
-                ->successMessage(fn (Collection $mediaItems): string => trans_choice(':count file deleted.|:count files deleted.', $mediaItems->count())),
+                ->successMessage(fn (Collection $files): string => trans_choice(':count file deleted.|:count files deleted.', $files->count())),
         ];
     }
 
@@ -224,7 +224,7 @@ new class extends Component
 
     public function render(): View
     {
-        return $this->view(['media' => $this->editedMedia])->title($this->editing ? __('Edit Media') : __('Media Library'));
+        return $this->view(['file' => $this->editedFile])->title($this->editing ? __('Edit File') : __('Files'));
     }
 };
 ?>
@@ -234,56 +234,56 @@ new class extends Component
         type="button"
         size="sm"
         x-data="{ open: {{ Js::from($adding) }} }"
-        x-on:toggle-media-dropzone.window="open = ! open"
-        x-on:click="$dispatch('toggle-media-dropzone')"
+        x-on:toggle-file-dropzone.window="open = ! open"
+        x-on:click="$dispatch('toggle-file-dropzone')"
         x-bind:aria-expanded="open"
-        aria-controls="media-dropzone"
+        aria-controls="file-dropzone"
     >
         <x-lucide-plus />
-        {{ __('Add :type', ['type' => __(EntryType::get(Media::$type)['name'])]) }}
+        {{ __('Add :type', ['type' => __(EntryType::get(File::$type)['name'])]) }}
     </x-ui.button>
 </x-slot:actions>
 
 <div class="flex flex-col gap-8">
-    <x-media.dropzone
+    <x-file.dropzone
         model="uploads"
-        id="media-dropzone"
+        id="file-dropzone"
         x-data="{ open: {{ Js::from($adding) }} }"
-        x-on:toggle-media-dropzone.window="open = ! open"
+        x-on:toggle-file-dropzone.window="open = ! open"
         x-show="open"
         :x-cloak="! $adding"
     />
-    <div @class(['grid items-start gap-8', 'lg:grid-cols-[minmax(0,2fr)_minmax(0,4fr)]' => $media])>
-        @if ($media)
-            <form wire:submit="save" wire:key="media-form-{{ $media->id }}" class="flex flex-col gap-6">
-                <x-media.thumbnail :$media class="aspect-video h-auto w-full" />
+    <div @class(['grid items-start gap-8', 'lg:grid-cols-[minmax(0,2fr)_minmax(0,4fr)]' => $file])>
+        @if ($file)
+            <form wire:submit="save" wire:key="file-form-{{ $file->id }}" class="flex flex-col gap-6">
+                <x-file.thumbnail :$file class="aspect-video h-auto w-full" />
                 <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
                     <dt class="text-muted-foreground">{{ __('File name') }}</dt>
-                    <dd class="truncate">{{ $media->fileName() }}</dd>
+                    <dd class="truncate">{{ $file->fileName() }}</dd>
                     <dt class="text-muted-foreground">{{ __('Type') }}</dt>
-                    <dd>{{ $media->mimeType() }}</dd>
-                    @if ($media->fileSize() !== null)
+                    <dd>{{ $file->mimeType() }}</dd>
+                    @if ($file->fileSize() !== null)
                         <dt class="text-muted-foreground">{{ __('Size') }}</dt>
-                        <dd>{{ Number::fileSize($media->fileSize(), 1) }}</dd>
+                        <dd>{{ Number::fileSize($file->fileSize(), 1) }}</dd>
                     @endif
-                    @if ($media->width() && $media->height())
+                    @if ($file->width() && $file->height())
                         <dt class="text-muted-foreground">{{ __('Dimensions') }}</dt>
-                        <dd>{{ $media->width() }} × {{ $media->height() }}</dd>
+                        <dd>{{ $file->width() }} × {{ $file->height() }}</dd>
                     @endif
                     <dt class="text-muted-foreground">{{ __('Uploaded') }}</dt>
                     <dd>
-                        {{ $media->date->toDateFormat() }}
-                        @if ($media->user)
-                            {{ __('by :name', ['name' => $media->user->name]) }}
+                        {{ $file->date->toDateFormat() }}
+                        @if ($file->user)
+                            {{ __('by :name', ['name' => $file->user->name]) }}
                         @endif
                     </dd>
                 </dl>
                 <x-ui.field>
-                    <x-ui.field-label for="media-url">{{ __('File URL') }}</x-ui.field-label>
+                    <x-ui.field-label for="file-url">{{ __('File URL') }}</x-ui.field-label>
                     <div class="flex gap-2" x-data="{ copied: false }">
                         <x-ui.input
-                            id="media-url"
-                            :value="$media->url()"
+                            id="file-url"
+                            :value="$file->url()"
                             readonly
                             class="flex-1"
                             x-on:focus="$el.select()"
@@ -293,7 +293,7 @@ new class extends Component
                             variant="outline"
                             size="icon"
                             :aria-label="__('Copy URL')"
-                            x-on:click="navigator.clipboard.writeText({{ Js::from($media->url()) }}).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"
+                            x-on:click="navigator.clipboard.writeText({{ Js::from($file->url()) }}).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"
                         >
                             <x-lucide-check x-show="copied" x-cloak />
                             <x-lucide-copy x-show="! copied" />

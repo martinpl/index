@@ -1,9 +1,9 @@
-@if ($media)
+@if ($file)
     <figure {{ $attributes }}>
         <img
-            src="{{ $media->url() }}"
+            src="{{ $file->url() }}"
             alt="{{ $alt }}"
-            @if ($media->width() && $media->height()) width="{{ $media->width() }}" height="{{ $media->height() }}"@endif
+            @if ($file->width() && $file->height()) width="{{ $file->width() }}" height="{{ $file->height() }}"@endif
         />
         @if ($caption)
             <figcaption>{{ $caption }}</figcaption>

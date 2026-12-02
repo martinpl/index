@@ -1,0 +1,167 @@
+<?php
+
+use App\Actions\StoreFile;
+use App\Entries\File;
+use App\Enums\EntryStatus;
+use App\Facades\Filter;
+use App\Models\Entry;
+use App\Models\Setting;
+use App\Models\Site;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\artisan;
+use function Pest\Laravel\assertDatabaseMissing;
+use function Pest\Laravel\assertModelMissing;
+use function Pest\Laravel\freezeTime;
+use function Pest\Laravel\get;
+use function Pest\Laravel\travelTo;
+
+test('stores files in the file library by month under a URL-friendly version of their name, with their details as meta', function () {
+    Storage::fake('public');
+    travelTo(now()->setDate(2026, 11, 5));
+    $user = User::factory()->create();
+
+    $file = app(StoreFile::class)(UploadedFile::fake()->image('My Holiday Photo.jpg', 640, 480), ['alt' => 'Waves on a sandy beach', 'user_id' => $user->id]);
+
+    expect($file->only(['type', 'status', 'slug', 'name', 'user_id', 'owner']))->toBe([
+        'type' => 'file',
+        'status' => EntryStatus::Internal->value,
+        'slug' => 'my-holiday-photo',
+        'name' => 'My Holiday Photo',
+        'user_id' => $user->id,
+        'owner' => 'core',
+    ])
+        ->and($file->filePath())->toBe('files/2026/11/my-holiday-photo.jpg')
+        ->and($file->getMeta('mime_type'))->toBe('image/jpeg')
+        ->and($file->getMeta('metadata'))->toBe(['filesize' => Storage::disk('public')->size('files/2026/11/my-holiday-photo.jpg'), 'width' => 640, 'height' => 480])
+        ->and($file->getMeta('alt'))->toBe('Waves on a sandy beach')
+        ->and($file->url())->toBe(Storage::disk('public')->url('files/2026/11/my-holiday-photo.jpg'))
+        ->and($file->isImage())->toBeTrue();
+});
+
+test('suffixes the file name with the first free number when it is taken', function () {
+    Storage::fake('public');
+    freezeTime();
+    $storeFile = app(StoreFile::class);
+
+    $fileNames = collect(range(1, 3))->map(fn () => $storeFile(UploadedFile::fake()->image('photo.png'))->fileName());
+
+    expect($fileNames->all())->toBe(['photo.png', 'photo-2.png', 'photo-3.png']);
+});
+
+test('stores files with the extension of their contents instead of the uploaded one', function () {
+    Storage::fake('public');
+    $image = UploadedFile::fake()->image('photo.jpg');
+    $path = tempnam(sys_get_temp_dir(), 'file');
+    file_put_contents($path, file_get_contents($image->getRealPath()));
+
+    $file = app(StoreFile::class)(new UploadedFile($path, 'shell.php', test: true));
+
+    expect($file->fileName())->toBe('shell.jpg')
+        ->and($file->mimeType())->toBe('image/jpeg');
+});
+
+test('refuses files of types that may not be added to the file library', function () {
+    Storage::fake('public');
+
+    expect(fn () => app(StoreFile::class)(UploadedFile::fake()->create('page.html', 1, 'text/html')))
+        ->toThrow(DomainException::class, 'Files of type [text/html] may not be added to the file library.');
+
+    expect(File::count())->toBe(0)
+        ->and(Storage::disk('public')->allFiles())->toBe([]);
+});
+
+test('plugins can allow more file types through the file.extensions filter', function () {
+    Storage::fake('public');
+    Filter::add('file.extensions', fn (array $extensions): array => [...$extensions, 'html']);
+
+    $file = app(StoreFile::class)(UploadedFile::fake()->create('page.html', 1, 'text/html'));
+
+    expect($file->fileName())->toBe('page.html');
+});
+
+test('deletes files permanently with their meta and file instead of trashing them', function () {
+    Storage::fake('public');
+    $file = app(StoreFile::class)(UploadedFile::fake()->image('photo.jpg'));
+    $path = $file->filePath();
+
+    $file->delete();
+
+    assertModelMissing($file);
+    assertDatabaseMissing('entry_meta', ['entry_id' => $file->id]);
+    Storage::disk('public')->assertMissing($path);
+});
+
+test('entry:delete deletes files permanently', function () {
+    Storage::fake('public');
+    $file = app(StoreFile::class)(UploadedFile::fake()->image('photo.jpg'));
+    $path = $file->filePath();
+
+    artisan('entry:delete', ['entry' => $file->id])
+        ->expectsOutput("Deleted entry [$file->id].")
+        ->assertSuccessful();
+
+    assertModelMissing($file);
+    Storage::disk('public')->assertMissing($path);
+});
+
+test('groups files into types by their MIME type', function (string $mimeType, string $type) {
+    $file = File::factory()->meta(['mime_type' => $mimeType])->create();
+    File::factory()->meta(['mime_type' => $type === 'image' ? 'video/mp4' : 'image/png'])->create();
+
+    expect($file->fileType())->toBe($type)
+        ->and(File::ofType($type)->sole()->is($file))->toBeTrue();
+})->with([
+    ['image/webp', 'image'],
+    ['video/mp4', 'video'],
+    ['audio/mpeg', 'audio'],
+    ['application/pdf', 'document'],
+]);
+
+test('files are internal entries, left out of the published entries and not served as pages', function () {
+    Setting::set('active_theme', 'howdy', 'core');
+    $file = File::factory()->create(['slug' => 'beach']);
+
+    expect(Entry::count())->toBe(0)
+        ->and(File::sole()->is($file))->toBeTrue();
+    get('/files/beach')->assertNotFound();
+});
+
+test('the entry pages of files are the file library, showing the dropzone at its create URL and editing the file at its edit URL', function () {
+    actingAs(tap(User::factory()->create())->grantAbilities(['entries.file.manage']));
+    $file = File::factory()->create(['name' => 'Beach']);
+
+    get(route('dashboard.entries', 'file'))
+        ->assertOk()
+        ->assertSeeLivewire('pages::dashboard.files')
+        ->assertDontSeeLivewire('pages::dashboard.entries')
+        ->assertSee(['Files', 'Add File'])
+        ->assertSeeHtml('x-data="{ open: false }"');
+    get(route('dashboard.entries.create', 'file'))
+        ->assertOk()
+        ->assertSeeLivewire('pages::dashboard.files')
+        ->assertSeeHtml('x-data="{ open: true }"');
+    get(route('dashboard.entries.edit', ['type' => 'file', 'entry' => $file->id]))
+        ->assertOk()
+        ->assertSee(['Edit File', $file->url()]);
+    get(route('dashboard.entries.edit', ['type' => 'file', 'entry' => 999]))->assertNotFound();
+    get(route('dashboard.home'))->assertSeeInOrder(['Files', route('dashboard.entries', 'file')]);
+});
+
+test('stores the files of other sites in their own directory, deleting it with the site', function () {
+    Storage::fake('public');
+    freezeTime();
+    $site = Site::create(['domain' => 'blog.example.com'])->makeCurrent();
+
+    $file = app(StoreFile::class)(UploadedFile::fake()->image('photo.jpg'));
+
+    expect($file->filePath())->toBe("sites/{$site->id}/files/".now()->format('Y/m').'/photo.jpg');
+
+    Site::find(1)->makeCurrent();
+    $site->delete();
+
+    Storage::disk('public')->assertMissing($site->filesDirectory());
+});

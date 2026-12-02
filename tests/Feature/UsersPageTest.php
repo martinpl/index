@@ -1,6 +1,6 @@
 <?php
 
-use App\Entries\Media;
+use App\Entries\File;
 use App\Facades\Role;
 use App\Models\Entry;
 use App\Models\User;
@@ -32,13 +32,13 @@ test('users without the ability cannot manage users', function () {
     get(route('dashboard.home'))->assertDontSee(route('dashboard.users'));
 });
 
-test('lists the users with their roles and published entry count, leaving out their media files', function () {
+test('lists the users with their roles and published entry count, leaving out their files', function () {
     Role::create('editor');
     $user = User::factory()->create(['name' => 'Jane Doe', 'email' => 'jane@example.com']);
     $user->giveRole('editor');
     Entry::factory(2)->published()->create(['user_id' => $user->id]);
     Entry::factory()->create(['user_id' => $user->id]);
-    Media::factory(3)->create(['user_id' => $user->id]);
+    File::factory(3)->create(['user_id' => $user->id]);
 
     $page = usersPage()
         ->assertSeeInOrder(['Jane Doe', 'jane@example.com', 'Editor'])

@@ -1,10 +1,10 @@
 <?php
 
-use App\Entries\Media;
+use App\Entries\File;
 use App\Models\Entry;
 
 test('the thumbnail is the ID of the chosen image, or none when none is chosen', function () {
-    $image = Media::factory()->create();
+    $image = File::factory()->create();
     $entry = Entry::factory()->create(['type' => 'page']);
 
     expect($entry->thumbnail())->toBeNull();

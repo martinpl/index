@@ -5,34 +5,34 @@ namespace App\Entries;
 use App\Enums\EntryStatus;
 use App\Facades\Filter;
 use App\Models\Entry;
-use Database\Factories\MediaFactory;
+use Database\Factories\FileFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * A file in the media library, like an image or a document, kept as an entry with the path of the file as its content,
+ * A file in the file library, like an image or a document, kept as an entry with the path of the file as its content,
  * and the details of the file in its meta, like `mime_type`, `metadata` (its `filesize`, and the `width` and `height` of images) and `alt`.
  *
- * Media files always have the `internal` status, so they are not served as pages nor counted as the entries of their authors.
+ * Files always have the `internal` status, so they are not served as pages nor counted as the entries of their authors.
  *
  * @property string|null $content
  *
  * @method static Builder<static> ofType(string $type)
  */
-#[UseFactory(MediaFactory::class)]
-class Media extends Entry
+#[UseFactory(FileFactory::class)]
+class File extends Entry
 {
-    public static string $type = 'media';
+    public static string $type = 'file';
 
     /**
-     * The disk the media files are stored on.
+     * The disk the files are stored on.
      */
     const DISK = 'public';
 
     /**
-     * The types media files are grouped by, matching the first part of their MIME type, with documents for the rest.
+     * The types files are grouped by, matching the first part of their MIME type, with documents for the rest.
      */
     const TYPES = ['image', 'video', 'audio', 'document'];
 
@@ -55,11 +55,11 @@ class Media extends Entry
     public static function config(): array
     {
         return [
-            'name' => 'Media',
-            'icon' => 'lucide-images',
-            'can' => 'entries.media.manage',
-            'listing' => 'pages::dashboard.media',
-            'editor' => 'pages::dashboard.media',
+            'name' => 'File',
+            'icon' => 'lucide-files',
+            'can' => 'entries.file.manage',
+            'listing' => 'pages::dashboard.files',
+            'editor' => 'pages::dashboard.files',
             'menu_position' => 20,
         ];
     }
@@ -68,14 +68,14 @@ class Media extends Entry
     {
         parent::booted();
 
-        // Replaces the scope to published entries, as media files are internal entries.
+        // Replaces the scope to published entries, as files are internal entries.
         static::addGlobalScope('published', function (Builder $query): void {
             $query->where($query->qualifyColumn('status'), EntryStatus::Internal);
         });
     }
 
     /**
-     * The extensions of the files that may be added to the media library, which plugins may change through the `media.extensions` filter.
+     * The extensions of the files that may be added to the file library, which plugins may change through the `file.extensions` filter.
      *
      * Files are stored with the extension guessed from their contents, so a file can only be added when that extension is listed.
      *
@@ -83,7 +83,7 @@ class Media extends Entry
      */
     public static function extensions(): array
     {
-        return Filter::apply('media.extensions', [
+        return Filter::apply('file.extensions', [
             'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif',
             'mp4', 'webm', 'mov',
             'mp3', 'wav', 'ogg', 'm4a',
@@ -92,7 +92,7 @@ class Media extends Entry
     }
 
     /**
-     * The validation rules of a file uploaded to the media library.
+     * The validation rules of a file uploaded to the file library.
      *
      * @return list<string>
      */
@@ -102,7 +102,7 @@ class Media extends Entry
     }
 
     /**
-     * The path of the file on the media disk, which is the content of the media file.
+     * The path of the file on the disk, which is the content of the entry.
      */
     public function filePath(): ?string
     {
@@ -115,7 +115,7 @@ class Media extends Entry
     }
 
     /**
-     * The URL of the file, as media files have no page of their own.
+     * The URL of the file, as files have no page of their own.
      */
     public function url(): string
     {
@@ -154,7 +154,7 @@ class Media extends Entry
     }
 
     /**
-     * The type of the media file, one of the `TYPES`.
+     * The type of the file, one of the `TYPES`.
      */
     public function fileType(): string
     {
@@ -177,7 +177,7 @@ class Media extends Entry
     }
 
     /**
-     * Delete the media file with its file, as media files are not trashed but deleted permanently.
+     * Delete the entry with its file, as files are not trashed but deleted permanently.
      */
     protected function performDeleteOnModel(): void
     {
@@ -193,7 +193,7 @@ class Media extends Entry
     }
 
     /**
-     * Scope to media files of the given type, one of the `TYPES`.
+     * Scope to files of the given type, one of the `TYPES`.
      *
      * @param  Builder<self>  $query
      */

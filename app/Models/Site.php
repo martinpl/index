@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Entries\Media;
+use App\Entries\File;
 use App\Facades\Plugin;
 use App\Facades\Theme;
 use App\Support\SettingCache;
@@ -44,7 +44,7 @@ class Site extends Model
             if (! $site->isMain()) {
                 $site->dropTables();
 
-                Storage::disk(Media::DISK)->deleteDirectory($site->mediaDirectory());
+                Storage::disk(File::DISK)->deleteDirectory($site->filesDirectory());
             }
         });
     }
@@ -156,11 +156,11 @@ class Site extends Model
     }
 
     /**
-     * The directory of the site's media library on the media disk.
+     * The directory of the site's file library on the disk the files are stored on.
      */
-    public function mediaDirectory(): string
+    public function filesDirectory(): string
     {
-        return $this->isMain() ? 'media' : "sites/{$this->id}/media";
+        return $this->isMain() ? 'files' : "sites/{$this->id}/files";
     }
 
     public function createTables(): void

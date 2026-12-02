@@ -35,7 +35,7 @@ class Section extends Entry
      */
     public static function config(): array
     {
-        return ['icon' => 'lucide-component', 'menu_position' => 30];
+        return ['icon' => 'lucide-blocks', 'menu_position' => 30];
     }
 
     /**

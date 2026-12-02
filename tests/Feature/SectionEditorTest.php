@@ -92,7 +92,7 @@ test('validates the title and the fields of the blocks, selecting the first inva
     $editor->call('save')
         ->assertHasErrors([
             'name' => 'The title field is required.',
-            'blocks.1.data.media' => 'The image field is required.',
+            'blocks.1.data.file' => 'The image field is required.',
         ])
         ->assertSet('selectedBlock', $editor->get('blocks.1.id'));
 

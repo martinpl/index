@@ -89,9 +89,9 @@ test('the dashboard menu links to listing and adding the entries of a type, befo
 test('the dashboard menu lists the entry types by their menu position, then by key', function () {
     EntryType::register('post', ['menu_position' => 25], 'core');
     EntryType::register('book', [], 'core');
-    $this->actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage', 'entries.media.manage']));
+    $this->actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage', 'entries.file.manage']));
 
     $keys = DashboardMenu::tree()->pluck('key')->filter(fn (string $key): bool => str_starts_with($key, 'entries.'))->values()->all();
 
-    expect($keys)->toBe(['entries.book', 'entries.page', 'entries.media', 'entries.post', 'entries.section']);
+    expect($keys)->toBe(['entries.book', 'entries.page', 'entries.file', 'entries.post', 'entries.section']);
 });

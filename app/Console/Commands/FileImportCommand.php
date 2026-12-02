@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Actions\StoreMedia;
+use App\Actions\StoreFile;
 use App\Models\User;
 use DomainException;
 use Illuminate\Console\Attributes\Description;
@@ -12,15 +12,15 @@ use Illuminate\Http\File;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
-#[Signature('media:import
-    {files* : The paths of the files to add to the media library}
+#[Signature('file:import
+    {files* : The paths of the files to add to the file library}
     {--alt= : The alternative text of the imported images}
     {--user= : The ID of the user who uploaded the files}
-    {--owner=core : The owner of the media files, e.g. core or plugins/seo}')]
-#[Description('Adds files to the media library')]
-class MediaImportCommand extends Command
+    {--owner=core : The owner of the files, e.g. core or plugins/seo}')]
+#[Description('Adds files to the file library')]
+class FileImportCommand extends Command
 {
-    public function handle(StoreMedia $storeMedia): int
+    public function handle(StoreFile $storeFile): int
     {
         $attributes = [
             'alt' => $this->option('alt'),
@@ -54,7 +54,7 @@ class MediaImportCommand extends Command
             }
 
             try {
-                $media = $storeMedia(new File($path), $attributes);
+                $file = $storeFile(new File($path), $attributes);
             } catch (DomainException $exception) {
                 $this->error($exception->getMessage());
                 $exitCode = self::FAILURE;
@@ -62,7 +62,7 @@ class MediaImportCommand extends Command
                 continue;
             }
 
-            $this->info("Imported [$path] as media file [$media->id].");
+            $this->info("Imported [$path] as file [$file->id].");
         }
 
         return $exitCode;

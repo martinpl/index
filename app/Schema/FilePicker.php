@@ -2,22 +2,22 @@
 
 namespace App\Schema;
 
-use App\Entries\Media;
+use App\Entries\File;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Holds the ID of the media file chosen from, or uploaded to, the media library.
+ * Holds the ID of the file chosen from, or uploaded to, the file library.
  */
-class MediaPicker extends Field
+class FilePicker extends Field
 {
-    public string $view = 'schema.media-picker';
+    public string $view = 'schema.file-picker';
 
     protected ?string $type = null;
 
     /**
-     * Only allow choosing media files of the given type, one of `Media::TYPES`, like `image`.
+     * Only allow choosing files of the given type, one of `File::TYPES`, like `image`.
      */
     public function type(string $type): static
     {
@@ -39,7 +39,7 @@ class MediaPicker extends Field
 
             public function validate(string $attribute, mixed $value, Closure $fail): void
             {
-                $exists = Media::query()
+                $exists = File::query()
                     ->when($this->type, fn (Builder $query, string $type) => $query->ofType($type))
                     ->whereKey($value)
                     ->exists();

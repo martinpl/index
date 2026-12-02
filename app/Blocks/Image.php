@@ -2,8 +2,8 @@
 
 namespace App\Blocks;
 
-use App\Entries\Media;
-use App\Schema\MediaPicker;
+use App\Entries\File;
+use App\Schema\FilePicker;
 use App\Schema\Text;
 use Illuminate\Contracts\View\View;
 
@@ -22,7 +22,7 @@ class Image extends Block
     public static function schema(): array
     {
         return [
-            MediaPicker::make('media')->label(__('Image'))->type('image')->required(),
+            FilePicker::make('file')->label(__('Image'))->type('image')->required(),
             Text::make('alt')
                 ->label(__('Alternative text'))
                 ->description(__('Describes the image for people who cannot see it, defaulting to the one of the chosen image.'))
@@ -32,17 +32,17 @@ class Image extends Block
     }
 
     /**
-     * Render the chosen image of the media library, or nothing when it was deleted.
+     * Render the chosen image of the file library, or nothing when it was deleted.
      */
     public function render(): View
     {
-        $media = filled($this->data['media'] ?? null) ? Media::ofType('image')->whereKey($this->data['media'])->first() : null;
+        $file = filled($this->data['file'] ?? null) ? File::ofType('image')->whereKey($this->data['file'])->first() : null;
 
         return view('blocks.image', [
             'block' => $this,
             'attributes' => $this->htmlAttributes(),
-            'media' => $media,
-            'alt' => ($this->data['alt'] ?? null) ?: $media?->alt(),
+            'file' => $file,
+            'alt' => ($this->data['alt'] ?? null) ?: $file?->alt(),
             'caption' => $this->data['caption'] ?? null,
         ]);
     }

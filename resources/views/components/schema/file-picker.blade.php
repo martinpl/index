@@ -2,11 +2,7 @@
 
 <x-ui.field>
     <x-ui.field-label>{{ $field->getLabel() }}</x-ui.field-label>
-    <livewire:media-picker
-        :type="$field->getType()"
-        wire:model.live="{{ $path }}"
-        wire:key="media-picker-{{ $path }}"
-    />
+    <livewire:file-picker :type="$field->getType()" wire:model.live="{{ $path }}" wire:key="file-picker-{{ $path }}" />
     @if ($field->getDescription())
         <x-ui.field-description>{{ $field->getDescription() }}</x-ui.field-description>
     @endif

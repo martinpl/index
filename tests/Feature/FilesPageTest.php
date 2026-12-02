@@ -1,0 +1,140 @@
+<?php
+
+use App\Actions\StoreFile;
+use App\Entries\File;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\assertDatabaseHas;
+use function Pest\Laravel\assertModelExists;
+use function Pest\Laravel\assertModelMissing;
+use function Pest\Laravel\get;
+
+beforeEach(function () {
+    actingAs(tap(User::factory()->create(['name' => 'Me']))->grantAbilities(['entries.file.manage']));
+});
+
+function filesPage(): Testable
+{
+    return Livewire::test('pages::dashboard.files');
+}
+
+test('users without the ability cannot manage files', function () {
+    get(route('dashboard.entries', 'file'))->assertOk();
+    get(route('dashboard.home'))->assertSee(route('dashboard.entries', 'file'));
+
+    actingAs(User::factory()->create());
+
+    get(route('dashboard.entries', 'file'))->assertForbidden();
+    get(route('dashboard.home'))->assertDontSee(route('dashboard.entries', 'file'));
+});
+
+test('uploads the files to the file library as the current user', function () {
+    Storage::fake('public');
+
+    filesPage()
+        ->set('uploads', [UploadedFile::fake()->image('beach.jpg'), UploadedFile::fake()->create('menu.pdf', 10, 'application/pdf')])
+        ->assertHasNoErrors()
+        ->assertDispatched('toast', title: '2 files uploaded.')
+        ->assertSet('uploads', [])
+        ->assertSee(['beach', 'menu.pdf']);
+
+    $files = File::orderBy('id')->get();
+
+    expect($files->map->mimeType()->all())->toBe(['image/jpeg', 'application/pdf'])
+        ->and($files->pluck('user_id')->unique()->all())->toBe([auth()->id()]);
+    $files->each(fn (File $file) => Storage::disk('public')->assertExists($file->filePath()));
+});
+
+test('refuses uploads of types that may not be added to the file library', function () {
+    Storage::fake('public');
+
+    filesPage()
+        ->set('uploads', [UploadedFile::fake()->create('page.html', 1, 'text/html')])
+        ->assertHasErrors(['uploads.0' => 'mimes']);
+
+    expect(File::count())->toBe(0);
+});
+
+test('lists the files newest first, with a tab for each type', function () {
+    File::factory()->create(['name' => 'Old photo', 'date' => now()->subDay()]);
+    File::factory()->create(['name' => 'New photo']);
+    File::factory()->document()->create(['name' => 'Price list']);
+
+    filesPage()
+        ->assertSeeInOrder(['Price list', 'New photo', 'Old photo'])
+        ->assertSeeText(['Images', 'Documents'])
+        ->assertDontSeeText('Videos')
+        ->set('tab', 'document')
+        ->assertSee('Price list')
+        ->assertDontSee('New photo');
+});
+
+test('escapes the names of the files', function () {
+    File::factory()->create(['name' => '<script>alert(1)</script>']);
+
+    filesPage()
+        ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+        ->assertDontSee('<script>alert(1)</script>', false);
+});
+
+test('edits the name and alternative text of an image', function () {
+    $file = File::factory()->create(['name' => 'IMG_0001', 'slug' => 'img_0001']);
+
+    filesPage()
+        ->call('runAction', 'edit', $file->id)
+        ->assertSet('editing', $file->id)
+        ->assertSet('values', ['name' => 'IMG_0001', 'alt' => null])
+        ->assertSee($file->url())
+        ->set('values.name', '')
+        ->call('save')
+        ->assertHasErrors(['values.name' => 'required'])
+        ->set('values.name', 'Beach')
+        ->set('values.alt', 'Waves on a sandy beach')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertDispatched('toast', title: 'File updated.')
+        ->assertSet('editing', null);
+
+    assertDatabaseHas('entries', ['id' => $file->id, 'name' => 'Beach', 'slug' => 'img_0001']);
+    expect($file->alt())->toBe('Waves on a sandy beach');
+});
+
+test('edits only the name of files other than images', function () {
+    $file = File::factory()->document()->create();
+
+    filesPage()
+        ->call('runAction', 'edit', $file->id)
+        ->assertSet('values', ['name' => $file->name])
+        ->set('values.alt', 'Ignored')
+        ->set('values.name', 'Price list')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    assertDatabaseHas('entries', ['id' => $file->id, 'name' => 'Price list']);
+    expect($file->hasMeta('alt'))->toBeFalse();
+});
+
+test('deletes the selected files from the disk', function () {
+    Storage::fake('public');
+    $storeFile = app(StoreFile::class);
+    [$first, $second, $kept] = collect(['a.jpg', 'b.jpg', 'c.jpg'])->map(fn (string $name) => $storeFile(UploadedFile::fake()->image($name)));
+    $paths = [$first->filePath(), $second->filePath()];
+
+    filesPage()
+        ->call('runAction', 'edit', $first->id)
+        ->set('selected', [(string) $first->id, (string) $second->id])
+        ->call('runAction', 'delete')
+        ->assertDispatched('toast', title: '2 files deleted.')
+        ->assertSet('editing', null);
+
+    assertModelMissing($first);
+    assertModelMissing($second);
+    assertModelExists($kept);
+    Storage::disk('public')->assertMissing($paths);
+    Storage::disk('public')->assertExists($kept->filePath());
+});

@@ -69,7 +69,7 @@ new class extends Component
                 ->icon('lucide-trash-2')
                 ->destructive()
                 ->bulk()
-                ->confirm(__('Are you sure you want to delete the selected sites? All of their content, users and media will be permanently deleted.'))
+                ->confirm(__('Are you sure you want to delete the selected sites? All of their content, users and files will be permanently deleted.'))
                 ->visible(fn (Site $site): bool => ! $site->isMain())
                 ->handle(fn (Collection $sites) => $sites->each->delete())
                 ->successMessage(fn (Collection $sites): string => trans_choice(':count site deleted.|:count sites deleted.', $sites->count())),

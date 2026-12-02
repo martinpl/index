@@ -4,7 +4,7 @@ use App\Blocks\Block;
 use App\Blocks\Heading;
 use App\Blocks\Missing;
 use App\Blocks\Paragraph;
-use App\Entries\Media;
+use App\Entries\File;
 use App\Enums\EntryStatus;
 use App\Facades\EntryType;
 use App\Facades\Filter;
@@ -129,7 +129,7 @@ test('validates the title and the fields of the blocks, selecting the first inva
             'name' => 'The title field is required.',
             'values.slug',
             'blocks.0.attributes.id' => 'The html id field format is invalid.',
-            'blocks.1.data.media' => 'The image field is required.',
+            'blocks.1.data.file' => 'The image field is required.',
         ])
         ->assertHasNoErrors(['blocks.0.data.text', 'blocks.2.data.text'])
         ->assertSet('selectedBlock', $editor->get('blocks.0.id'));
@@ -145,8 +145,8 @@ test('stays on the selected block when it is invalid, and leaves the blocks when
 
     $editor->call('save')->assertSet('selectedBlock', $editor->get('blocks.1.id'));
 
-    $editor->set('blocks.0.data.media', Media::factory()->create()->id)
-        ->set('blocks.1.data.media', Media::factory()->create()->id)
+    $editor->set('blocks.0.data.file', File::factory()->create()->id)
+        ->set('blocks.1.data.file', File::factory()->create()->id)
         ->set('values.slug', 'Not a slug')
         ->call('save')
         ->assertHasErrors('values.slug')
@@ -254,7 +254,7 @@ test('does not start a new entry for users who may not edit the entries', functi
 });
 
 test('saves the chosen thumbnail and the written excerpt, forgetting them once cleared', function () {
-    $image = Media::factory()->create();
+    $image = File::factory()->create();
     $entry = Entry::factory()->create(['type' => 'page']);
 
     $editor = entryEditor($entry)
@@ -274,7 +274,7 @@ test('saves the chosen thumbnail and the written excerpt, forgetting them once c
 });
 
 test('rejects a thumbnail that is not an image and an excerpt that is too long', function () {
-    $document = Media::factory()->document()->create();
+    $document = File::factory()->document()->create();
 
     entryEditor()
         ->set('name', 'About us')

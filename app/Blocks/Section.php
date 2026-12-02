@@ -26,7 +26,7 @@ class Section extends Block
      */
     public static function config(): array
     {
-        return ['icon' => 'lucide-component', 'description' => 'Blocks kept in sync wherever the section is shown.'];
+        return ['icon' => 'lucide-blocks', 'description' => 'Blocks kept in sync wherever the section is shown.'];
     }
 
     public static function schema(): array

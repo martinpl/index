@@ -47,7 +47,7 @@ class InstallSite
 
         Role::grant('administrator', [
             'entries.manage',
-            'entries.media.manage',
+            'entries.file.manage',
             'users.manage',
             'themes.manage',
             'plugins.manage',

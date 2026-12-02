@@ -14,7 +14,7 @@ class EntryType extends Type
 
     /**
      * The `can` ability allows managing the entries of the type, which the dashboard lists and edits with the
-     * `listing` and `editor` Livewire page components, like the media library. The dashboard menu links to the listing
+     * `listing` and `editor` Livewire page components, like the file library. The dashboard menu links to the listing
      * at its top level, or under the item keyed by `menu_parent`, like `appearance` for layouts, at `menu_position`, entry types
      * of the same position by key.
      *
@@ -35,7 +35,7 @@ class EntryType extends Type
     }
 
     /**
-     * The entry types served on the site, leaving out internal ones, like layouts and media.
+     * The entry types served on the site, leaving out internal ones, like layouts and files.
      *
      * @return Collection<string, array<string, mixed>>
      */
