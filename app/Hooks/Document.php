@@ -21,6 +21,25 @@ class Document
         echo '<title>'.e($title).'</title>';
     }
 
+    /**
+     * Print the description of the page, escaped, which is the tagline of the site unless plugins change it.
+     */
+    #[Action('head')]
+    public function description(): void
+    {
+        $description = Filter::apply('description', setting('site_tagline'));
+
+        if (filled($description)) {
+            echo '<meta name="description" content="'.e($description).'" />';
+        }
+    }
+
+    #[Action('head')]
+    public function icon(): void
+    {
+        echo view('partials.site-icon')->render();
+    }
+
     #[Action('head')]
     public function siteAssets(): void
     {

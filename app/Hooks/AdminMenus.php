@@ -42,7 +42,7 @@ class AdminMenus
 
         $bar->add('site', [
             'title' => setting('site_name'),
-            'icon' => 'app-logo-icon',
+            'icon' => 'admin-bar.site-icon',
             'position' => 5,
         ]);
         $bar->add('dashboard', [

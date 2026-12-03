@@ -1,5 +1,6 @@
 <?php
 
+use App\Entries\File;
 use App\Entries\Layout;
 use App\Entries\Menu;
 use App\Facades\Theme;
@@ -49,4 +50,17 @@ test('the navbar leads home under the name of the site and the footer shows its 
     $page->update(['content' => [['type' => 'navbar', 'data' => ['title' => 'Acme Docs']], ['type' => 'footer', 'data' => ['text' => "Made by Acme\nin Prague"]]]]);
 
     get('/about')->assertOk()->assertSeeInOrder(['rel="home">Acme Docs</a>', '<p>Made by Acme<br />', 'in Prague</p>'], false);
+});
+
+test('the navbar leads home with the logo of the site, unless given its own title', function () {
+    Setting::set('site_name', 'Acme & Co', 'core');
+    $logo = File::factory()->create();
+    Setting::set('site_logo', $logo->id, 'core');
+    $page = aboutPage([['type' => 'navbar']]);
+
+    get('/about')->assertOk()->assertSeeInOrder(['rel="home"><img', 'src="'.$logo->url().'"', 'alt="Acme &amp; Co"', 'width="1200"', 'height="800"', '/></a>'], false);
+
+    $page->update(['content' => [['type' => 'navbar', 'data' => ['title' => 'Acme Docs']]]]);
+
+    get('/about')->assertOk()->assertSee('rel="home">Acme Docs</a>', false)->assertDontSee($logo->url(), false);
 });

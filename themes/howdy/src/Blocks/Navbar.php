@@ -27,7 +27,7 @@ class Navbar extends Block
         return [
             Text::make('title')
                 ->label(__('Title'))
-                ->description(__('Defaults to the name of the site.'))
+                ->description(__('Defaults to the logo or the name of the site.'))
                 ->rules('string', 'max:255'),
             MenuPicker::make('menu')->label(__('Menu')),
         ];

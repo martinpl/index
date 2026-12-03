@@ -122,9 +122,10 @@ new class extends Component
 };
 ?>
 
-<form wire:submit="save" class="flex w-full max-w-lg flex-col gap-6">
-    <x-schema :$schema :$values />
-    <div>
-        <x-ui.button type="submit">{{ $record ? __('Update') : __('Add Site') }}</x-ui.button>
-    </div>
+<form wire:submit="save" class="w-full">
+    <x-schema :$schema :$values>
+        <div>
+            <x-ui.button type="submit">{{ $record ? __('Update') : __('Add Site') }}</x-ui.button>
+        </div>
+    </x-schema>
 </form>

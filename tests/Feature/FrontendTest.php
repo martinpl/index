@@ -1,5 +1,6 @@
 <?php
 
+use App\Entries\File as LibraryFile;
 use App\Facades\EntryType;
 use App\Facades\Filter;
 use App\Models\Entry;
@@ -36,6 +37,32 @@ test('escapes the title of the page, made of the name of the entry and of the si
         ->assertOk()
         ->assertSee('<title>&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt; - Acme &amp; Co</title>', false)
         ->assertDontSee('<script>alert(1)</script>', false);
+});
+
+test('describes the page with the escaped tagline of the site, or not at all without one', function () {
+    $entry = Entry::factory()->published()->create(['type' => 'page', 'name' => 'Home']);
+    Setting::set('page_roles', ['home' => $entry->id], 'core');
+
+    get('/')->assertOk()->assertDontSee('<meta name="description"', false);
+
+    Setting::set('site_tagline', 'Tools & <b>tips</b>', 'core');
+
+    get('/')->assertOk()->assertSee('<meta name="description" content="Tools &amp; &lt;b&gt;tips&lt;/b&gt;" />', false);
+});
+
+test('shows the icon of the site in browser tabs, or the default icon when it is not an image', function () {
+    $entry = Entry::factory()->published()->create(['type' => 'page', 'name' => 'Home']);
+    Setting::set('page_roles', ['home' => $entry->id], 'core');
+    $icon = LibraryFile::factory()->create();
+    Setting::set('site_icon', $icon->id, 'core');
+
+    get('/')->assertOk()
+        ->assertSee('<link rel="icon" href="'.$icon->url().'" type="image/jpeg" />', false)
+        ->assertDontSee('/favicon.ico', false);
+
+    Setting::set('site_icon', LibraryFile::factory()->document()->create()->id, 'core');
+
+    get('/')->assertOk()->assertSee('<link rel="icon" href="/favicon.ico" sizes="any" />', false);
 });
 
 test('themes and plugins can change the attributes of the body', function () {

@@ -1,7 +1,7 @@
 <?php
 
 use App\Schema\Component;
-use App\Schema\Concerns\HasSchema;
+use App\Schema\Layout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -56,15 +56,7 @@ function something()
  *
  * @param  list<Component>  $schema
  */
-function layout(array $schema): Component
+function layout(array $schema): Layout
 {
-    return (new class extends Component
-    {
-        use HasSchema;
-
-        public function getFields(): array
-        {
-            return $this->getChildFields();
-        }
-    })->schema($schema);
+    return (new class extends Layout {})->schema($schema);
 }

@@ -47,6 +47,14 @@
     text-decoration: none;
 }
 
+.block-navbar > a img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 2.5rem;
+}
+
 .block-navbar ul,
 .block-footer ul {
     display: flex;

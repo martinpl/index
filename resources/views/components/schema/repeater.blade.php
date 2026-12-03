@@ -8,16 +8,7 @@
     <x-ui.field-error :messages="$errors->get($path)" />
     @foreach ($value ?? [] as $index => $row)
         <div wire:key="{{ $path }}.{{ $index }}" class="flex flex-col gap-4 rounded-lg border p-4">
-            <x-ui.field-group>
-                @foreach ($field->getSchema() as $child)
-                    <x-dynamic-component
-                        :component="$child->view"
-                        :field="$child"
-                        :path="$path.'.'.$index.'.'.$child->name"
-                        :value="$row[$child->name] ?? null"
-                    />
-                @endforeach
-            </x-ui.field-group>
+            <x-schema :schema="$field->getSchema()" :values="$row ?? []" :path="$path.'.'.$index" />
             <div class="flex justify-end">
                 <x-ui.button
                     variant="ghost"

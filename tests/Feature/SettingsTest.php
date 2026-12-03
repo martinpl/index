@@ -1,5 +1,6 @@
 <?php
 
+use App\Entries\File;
 use App\Facades\Filter;
 use App\Facades\Settings;
 use App\Models\Setting;
@@ -45,7 +46,7 @@ test('the settings page shows the stored settings', function () {
         ->assertSeeInOrder([route('dashboard.settings', 'general'), 'General']);
 
     Livewire::test('pages::dashboard.settings', ['page' => 'general'])
-        ->assertSet('values', ['site_name' => 'Index', 'users_can_register' => false, 'default_role' => null, 'locale' => 'en', 'timezone' => 'UTC', 'date_format' => 'Y-m-d', 'time_format' => 'H:i', 'week_starts_on' => '1']);
+        ->assertSet('values', ['site_name' => 'Index', 'site_tagline' => null, 'site_logo' => null, 'site_icon' => null, 'users_can_register' => false, 'default_role' => null, 'locale' => 'en', 'timezone' => 'UTC', 'date_format' => 'Y-m-d', 'time_format' => 'H:i', 'week_starts_on' => '1']);
 });
 
 test('the settings page validates the values', function () {
@@ -147,6 +148,54 @@ test('the general settings page previews only custom date formats', function () 
         ->assertSee('Preview: 7 November 2026')
         ->set('values.time_format', 'H:i:s')
         ->assertSee('Preview: 13:05:00');
+});
+
+test('the general settings page groups its fields in tabs, showing the first one', function () {
+    actingAs(settingsManager());
+
+    Livewire::test('pages::dashboard.settings', ['page' => 'general'])
+        ->assertSeeInOrder(['Identity', 'Sign up', 'Localization', 'Site tagline', 'Anyone can register', 'Week starts on'])
+        ->assertSeeHtml("tab: 'identity'");
+});
+
+test('the general settings page stores the site identity', function () {
+    $logo = File::factory()->create();
+    $icon = File::factory()->create();
+    actingAs(settingsManager());
+
+    Livewire::test('pages::dashboard.settings', ['page' => 'general'])
+        ->set('values.site_name', 'Index')
+        ->set('values.site_tagline', 'Just another Index site')
+        ->set('values.site_logo', (string) $logo->id)
+        ->set('values.site_icon', $icon->id)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Setting::get('site_tagline'))->toBe('Just another Index site')
+        ->and(Setting::get('site_logo'))->toBe($logo->id)
+        ->and(Setting::get('site_icon'))->toBe($icon->id);
+});
+
+test('the settings page marks the tabs holding invalid fields', function () {
+    actingAs(settingsManager());
+
+    $component = Livewire::test('pages::dashboard.settings', ['page' => 'general'])
+        ->assertSeeHtml('data-invalid-tabs=""')
+        ->set('values.site_name', '')
+        ->set('values.date_format', str_repeat('Y', 256))
+        ->call('save')
+        ->assertHasErrors(['values.site_name', 'values.date_format']);
+
+    expect($component->html())->toContain('data-invalid-tabs="identity localization"');
+});
+
+test('the settings page shows fields outside of tabs after them', function () {
+    Filter::add('settings.general.schema', fn (array $schema): array => [...$schema, Text::make('tagline')]);
+    actingAs(settingsManager());
+
+    Livewire::test('pages::dashboard.settings', ['page' => 'general'])
+        ->assertSeeInOrder(['Week starts on', 'wire:model="values.tagline"'], false)
+        ->assertDontSee('Other');
 });
 
 test('registering a duplicate settings page throws', function () {

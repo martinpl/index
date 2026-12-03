@@ -1,9 +1,11 @@
 <?php
 
+use App\Entries\File;
 use App\Facades\DashboardMenu;
 use App\Facades\EntryType;
 use App\Facades\Settings;
 use App\Facades\TermType;
+use App\Models\Setting;
 use App\Models\User;
 
 test('guests are redirected to the login page', function () {
@@ -21,6 +23,47 @@ test('authenticated users can visit the dashboard', function () {
         ->assertSeeText($user->email)
         ->assertSee(route('profile.edit'), false)
         ->assertSee('action="'.route('logout').'"', false);
+});
+
+test('the dashboard is titled with the name of the site', function () {
+    Setting::set('site_name', 'Acme & Co', 'core');
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('dashboard.home'))->assertOk()->assertSee('<title>Dashboard - Acme &amp; Co</title>', false);
+});
+
+test('the dashboard shows the icon of the site in browser tabs, beside its name and in the admin bar', function () {
+    $icon = File::factory()->create();
+    Setting::set('site_icon', $icon->id, 'core');
+    $this->actingAs(User::factory()->create());
+
+    $image = '<img src="'.$icon->url().'" alt=""';
+
+    $this->get(route('dashboard.home'))
+        ->assertOk()
+        ->assertSee('<link rel="icon" href="'.$icon->url().'" type="image/jpeg" />', false)
+        ->assertSeeInOrder(['id="admin-bar"', $image, 'data-slot="sidebar-header"', $image], false);
+});
+
+test('the dashboard shows the logo of the site in place of its icon and name', function () {
+    Setting::set('site_name', 'Acme & Co', 'core');
+    Setting::set('site_icon', File::factory()->create()->id, 'core');
+    $logo = File::factory()->create();
+    Setting::set('site_logo', $logo->id, 'core');
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('dashboard.home'))
+        ->assertOk()
+        ->assertSeeInOrder(['<img', 'src="'.$logo->url().'"', 'alt="Acme &amp; Co"'], false)
+        ->assertDontSee('<span class="truncate text-sm font-semibold">', false);
+});
+
+test('the login screen shows the logo of the site under its name', function () {
+    Setting::set('site_name', 'Acme & Co', 'core');
+    $logo = File::factory()->create();
+    Setting::set('site_logo', $logo->id, 'core');
+
+    $this->get(route('login'))->assertOk()->assertSeeInOrder(['<img', 'src="'.$logo->url().'"', 'alt="Acme &amp; Co"'], false);
 });
 
 test('the dashboard menu links to every entry type and its term types', function () {
