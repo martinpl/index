@@ -12,6 +12,7 @@ use App\Facades\Assets;
 use App\Facades\BlockType;
 use App\Facades\EntryType;
 use App\Facades\Filter;
+use App\Facades\ImageSizes;
 use App\Facades\Layouts;
 use App\Facades\Menus;
 use App\Facades\Metabox;
@@ -95,6 +96,18 @@ abstract class PackageServiceProvider extends ServiceProvider
     protected function addMenu(string $key, array $config): void
     {
         Menus::register($key, $config, static::owner());
+    }
+
+    /**
+     * Add a size images of the file library are resized to, like a `card` one, rendered with `@image($file, 'card')`. Images are scaled
+     * down to fit in the size, or cropped to it when `crop` is true, which needs both a `width` and a `height`, and never scaled up.
+     * Images are resized to the size when added, and in the background the first time they are shown when added before it.
+     *
+     * @param  array{name?: string, width?: int|null, height?: int|null, crop?: bool}  $config
+     */
+    protected function addImageSize(string $key, array $config): void
+    {
+        ImageSizes::register($key, $config, static::owner());
     }
 
     /**

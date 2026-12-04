@@ -58,7 +58,7 @@ test('the navbar leads home with the logo of the site, unless given its own titl
     Setting::set('site_logo', $logo->id, 'core');
     $page = aboutPage([['type' => 'navbar']]);
 
-    get('/about')->assertOk()->assertSeeInOrder(['rel="home"><img', 'src="'.$logo->url().'"', 'alt="Acme &amp; Co"', 'width="1200"', 'height="800"', '/></a>'], false);
+    get('/about')->assertOk()->assertSeeInOrder(['rel="home"><img', 'src="'.$logo->url().'"', 'width="1200"', 'height="800"', 'alt="Acme &amp; Co"', '/></a>'], false);
 
     $page->update(['content' => [['type' => 'navbar', 'data' => ['title' => 'Acme Docs']]]]);
 

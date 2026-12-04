@@ -1,12 +1,6 @@
 <header {{ $attributes }}>
     @if (! $title && ($logo = \App\Settings\General::logo()))
-        <x-link href="/" rel="home"
-            ><img
-                src="{{ $logo->url() }}"
-                alt="{{ setting('site_name') }}"
-                width="{{ $logo->width() }}"
-                height="{{ $logo->height() }}"
-        /></x-link>
+        <x-link href="/" rel="home">@image($logo, 'medium', ['alt' => setting('site_name'), 'srcset' => false])</x-link>
     @else
         <x-link href="/" rel="home">{{ $title ?: setting('site_name') }}</x-link>
     @endif

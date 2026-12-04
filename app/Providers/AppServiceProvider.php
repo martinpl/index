@@ -15,6 +15,7 @@ use App\Entries\Section;
 use App\Facades\Action as ActionFacade;
 use App\Facades\BlockType as BlockTypeFacade;
 use App\Facades\EntryType as EntryTypeFacade;
+use App\Facades\ImageSizes as ImageSizesFacade;
 use App\Facades\Metabox as MetaboxFacade;
 use App\Facades\Settings as SettingsFacade;
 use App\Foundation\Action;
@@ -24,6 +25,7 @@ use App\Foundation\BlockType;
 use App\Foundation\DashboardMenu;
 use App\Foundation\EntryType;
 use App\Foundation\Filter;
+use App\Foundation\ImageSizes;
 use App\Foundation\Layouts;
 use App\Foundation\Menus;
 use App\Foundation\Metabox;
@@ -87,6 +89,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(Assets::class);
         $this->app->singleton(Layouts::class);
         $this->app->singleton(Menus::class);
+        $this->app->singleton(ImageSizes::class);
         $this->app->singleton(PageTemplates::class);
         $this->app->scoped(SettingCache::class);
 
@@ -129,10 +132,15 @@ class AppServiceProvider extends ServiceProvider
             BlockTypeFacade::register($block, [], 'core');
         }
 
+        ImageSizesFacade::register('thumbnail', ['width' => 300, 'height' => 300, 'crop' => true], 'core');
+        ImageSizesFacade::register('medium', ['width' => 768, 'height' => 768], 'core');
+        ImageSizesFacade::register('large', ['width' => 1536, 'height' => 1536], 'core');
+
         SettingsFacade::register('general', General::config(), 'core');
 
         Blade::directive('action', fn (string $expression): string => "<?php \\App\\Facades\\Action::run($expression); ?>");
         Blade::directive('filter', fn (string $expression): string => "<?php echo \\App\\Facades\\Filter::apply($expression); ?>");
+        Blade::directive('image', fn (string $expression): string => "<?php echo \\App\\Entries\\File::imageTag($expression); ?>");
 
         ActionFacade::subscribe(Document::class);
         ActionFacade::subscribe(AdminMenus::class);

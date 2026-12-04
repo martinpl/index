@@ -37,15 +37,19 @@ test('uploads the files to the file library as the current user', function () {
     Storage::fake('public');
 
     filesPage()
-        ->set('uploads', [UploadedFile::fake()->image('beach.jpg'), UploadedFile::fake()->create('menu.pdf', 10, 'application/pdf')])
+        ->set('uploads', [
+            UploadedFile::fake()->image('beach.jpg'),
+            UploadedFile::fake()->create('menu.pdf', 10, 'application/pdf'),
+            UploadedFile::fake()->createWithContent('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'),
+        ])
         ->assertHasNoErrors()
-        ->assertDispatched('toast', title: '2 files uploaded.')
+        ->assertDispatched('toast', title: '3 files uploaded.')
         ->assertSet('uploads', [])
-        ->assertSee(['beach', 'menu.pdf']);
+        ->assertSee(['beach', 'menu.pdf', 'logo']);
 
     $files = File::orderBy('id')->get();
 
-    expect($files->map->mimeType()->all())->toBe(['image/jpeg', 'application/pdf'])
+    expect($files->map->mimeType()->all())->toBe(['image/jpeg', 'application/pdf', 'image/svg+xml'])
         ->and($files->pluck('user_id')->unique()->all())->toBe([auth()->id()]);
     $files->each(fn (File $file) => Storage::disk('public')->assertExists($file->filePath()));
 });

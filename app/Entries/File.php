@@ -4,12 +4,15 @@ namespace App\Entries;
 
 use App\Enums\EntryStatus;
 use App\Facades\Filter;
+use App\Facades\ImageSizes;
+use App\Jobs\GenerateImageSizes;
 use App\Models\Entry;
 use Database\Factories\FileFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 
 /**
  * A file in the file library, like an image or a document, kept as an entry with the path of the file as its content,
@@ -35,6 +38,11 @@ class File extends Entry
      * The types files are grouped by, matching the first part of their MIME type, with documents for the rest.
      */
     const TYPES = ['image', 'video', 'audio', 'document'];
+
+    /**
+     * The MIME types of the images resized to the registered image sizes, keeping their format, and the animation of GIFs.
+     */
+    const RESIZABLE = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'];
 
     protected $attributes = [
         'status' => EntryStatus::Internal->value,
@@ -84,7 +92,7 @@ class File extends Entry
     public static function extensions(): array
     {
         return Filter::apply('file.extensions', [
-            'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif',
+            'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'svg',
             'mp4', 'webm', 'mov',
             'mp3', 'wav', 'ogg', 'm4a',
             'pdf', 'txt', 'csv', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'zip',
@@ -146,6 +154,195 @@ class File extends Entry
     }
 
     /**
+     * Whether the file is an image of known dimensions that can be resized to the registered image sizes.
+     */
+    public function hasSizes(): bool
+    {
+        return in_array($this->mimeType(), self::RESIZABLE, true) && $this->width() && $this->height();
+    }
+
+    /**
+     * The sizes the image was resized to, keyed by the registered image size, with the signature of the size it was resized for and,
+     * unless the image is not larger than the size, the `path`, `width` and `height` of the resized image.
+     *
+     * @return array<string, array{signature: string}|array{signature: string, path: string, width: int, height: int}>
+     */
+    public function sizes(): array
+    {
+        return $this->getMeta('metadata', [])['sizes'] ?? [];
+    }
+
+    /**
+     * The directory of the resized images on the disk, beside the file, e.g. `files/2026/11/sizes/photo.jpg`.
+     */
+    public function sizesDirectory(): string
+    {
+        $path = $this->filePath();
+
+        return dirname($path).'/sizes/'.basename($path);
+    }
+
+    /**
+     * The registered image sizes the image was not resized to yet, or since they changed.
+     *
+     * @return list<string>
+     */
+    public function missingSizes(): array
+    {
+        if (! $this->hasSizes()) {
+            return [];
+        }
+
+        $sizes = $this->sizes();
+
+        return array_keys(array_filter(
+            ImageSizes::list()->all(),
+            fn (array $size, string $key): bool => ($sizes[$key]['signature'] ?? null) !== $size['signature'],
+            ARRAY_FILTER_USE_BOTH,
+        ));
+    }
+
+    /**
+     * Resize the image to the sizes it is missing in the background, like sizes registered by a theme after it was added.
+     */
+    public function generateMissingSizes(): void
+    {
+        if ($this->missingSizes()) {
+            GenerateImageSizes::dispatch($this);
+
+            // Resized now when the queue is sync.
+            $this->unsetRelation('meta');
+        }
+    }
+
+    /**
+     * The URL and dimensions of the image resized to the given image size, `large` by default, or of the original image for the `full` size,
+     * the sizes the image is not larger than, and the sizes it is not resized to yet, which it is resized to in the background.
+     *
+     * @return array{url: string, width: int|null, height: int|null}
+     */
+    public function sized(string $size = 'large'): array
+    {
+        $this->generateMissingSizes();
+
+        return $this->resizedImages()[$size] ?? ['url' => $this->url(), 'width' => $this->width(), 'height' => $this->height()];
+    }
+
+    /**
+     * The URL of the image resized to the given image size, or of the original image when it is not resized to it.
+     */
+    public function sizeUrl(string $size = 'large'): string
+    {
+        return $this->sized($size)['url'];
+    }
+
+    /**
+     * The `img` tag of the image resized to the given image size, `large` by default, with the `srcset` of its other sizes of the same
+     * aspect ratio, its alternative text, and lazy loading. The given attributes replace these, removed when `false` or `null`, but for
+     * a `null` `alt`, and the `sizes` go with the `srcset`, like for images shown at a fixed size with `['srcset' => false]`.
+     *
+     * @param  array<string, scalar|null>  $attributes
+     */
+    public function img(string $size = 'large', array $attributes = []): HtmlString
+    {
+        $image = $this->sized($size);
+
+        $srcset = $this->srcset($image);
+
+        $attributes = [
+            'src' => $image['url'],
+            'srcset' => $srcset,
+            'sizes' => $srcset ? "(max-width: {$image['width']}px) 100vw, {$image['width']}px" : null,
+            'width' => $image['width'],
+            'height' => $image['height'],
+            'loading' => 'lazy',
+            'decoding' => 'async',
+            ...$attributes,
+            'alt' => $attributes['alt'] ?? $this->alt() ?? '',
+        ];
+
+        if (! $attributes['srcset']) {
+            $attributes['sizes'] = null;
+        }
+
+        $html = collect($attributes)
+            ->reject(fn (mixed $value): bool => $value === false || $value === null)
+            ->map(fn (mixed $value, string $key): string => $value === true ? e($key) : e($key).'="'.e($value).'"')
+            ->implode(' ');
+
+        return new HtmlString("<img $html />");
+    }
+
+    /**
+     * The `img` tag of the image, given as a file or the ID of one, like `@image($entry->thumbnail(), 'thumbnail')` renders it,
+     * or nothing when it is not an image or was deleted.
+     *
+     * @param  array<string, scalar|null>  $attributes
+     */
+    public static function imageTag(self|int|string|null $file, string $size = 'large', array $attributes = []): HtmlString
+    {
+        if (! $file instanceof self) {
+            $file = filled($file) ? static::query()->ofType('image')->find($file) : null;
+        }
+
+        return $file?->isImage() ? $file->img($size, $attributes) : new HtmlString('');
+    }
+
+    /**
+     * The `srcset` of the original image and its resized images of the same aspect ratio as the given one, by their width,
+     * or null when there is no other.
+     *
+     * @param  array{url: string, width: int|null, height: int|null}  $image
+     */
+    protected function srcset(array $image): ?string
+    {
+        if (! $image['width'] || ! $image['height']) {
+            return null;
+        }
+
+        $candidates = collect($this->resizedImages())
+            ->push(['url' => $this->url(), 'width' => $this->width(), 'height' => $this->height()])
+            ->filter(fn (array $candidate): bool => $candidate['width'] && $candidate['height'] && $this->hasSameRatio($candidate, $image))
+            ->sortBy('width')
+            ->unique('width');
+
+        return $candidates->count() > 1
+            ? $candidates->map(fn (array $candidate): string => "{$candidate['url']} {$candidate['width']}w")->implode(', ')
+            : null;
+    }
+
+    /**
+     * The URL and dimensions of the images the image was resized to, keyed by their size.
+     *
+     * @return array<string, array{url: string, width: int, height: int}>
+     */
+    protected function resizedImages(): array
+    {
+        $images = [];
+
+        foreach ($this->sizes() as $size => $resized) {
+            if (isset($resized['path'])) {
+                $images[$size] = ['url' => Storage::disk(self::DISK)->url($resized['path']), 'width' => $resized['width'], 'height' => $resized['height']];
+            }
+        }
+
+        return $images;
+    }
+
+    /**
+     * Whether the images have the same aspect ratio, but for the rounding of their dimensions, comparing them at the width of the smaller one.
+     *
+     * @param  array{width: int, height: int}  $image
+     * @param  array{width: int, height: int}  $other
+     */
+    protected function hasSameRatio(array $image, array $other): bool
+    {
+        [$smaller, $larger] = $image['width'] <= $other['width'] ? [$image, $other] : [$other, $image];
+
+        return abs($larger['height'] * $smaller['width'] / $larger['width'] - $smaller['height']) <= 1;
+    }
+
+    /**
      * The alternative text describing the image for people who cannot see it.
      */
     public function alt(): ?string
@@ -177,11 +374,12 @@ class File extends Entry
     }
 
     /**
-     * Delete the entry with its file, as files are not trashed but deleted permanently.
+     * Delete the entry with its file and resized images, as files are not trashed but deleted permanently.
      */
     protected function performDeleteOnModel(): void
     {
         $path = $this->filePath();
+        $sizesDirectory = $this->sizesDirectory();
 
         $this->forceDeleting = true;
         parent::performDeleteOnModel();
@@ -189,6 +387,7 @@ class File extends Entry
 
         if ($path) {
             Storage::disk(self::DISK)->delete($path);
+            Storage::disk(self::DISK)->deleteDirectory($sizesDirectory);
         }
     }
 

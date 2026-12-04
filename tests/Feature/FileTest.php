@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\Site;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\actingAs;
@@ -36,10 +37,51 @@ test('stores files in the file library by month under a URL-friendly version of 
     ])
         ->and($file->filePath())->toBe('files/2026/11/my-holiday-photo.jpg')
         ->and($file->getMeta('mime_type'))->toBe('image/jpeg')
-        ->and($file->getMeta('metadata'))->toBe(['filesize' => Storage::disk('public')->size('files/2026/11/my-holiday-photo.jpg'), 'width' => 640, 'height' => 480])
+        ->and(Arr::except($file->getMeta('metadata'), 'sizes'))->toBe(['filesize' => Storage::disk('public')->size('files/2026/11/my-holiday-photo.jpg'), 'width' => 640, 'height' => 480])
         ->and($file->getMeta('alt'))->toBe('Waves on a sandy beach')
         ->and($file->url())->toBe(Storage::disk('public')->url('files/2026/11/my-holiday-photo.jpg'))
         ->and($file->isImage())->toBeTrue();
+});
+
+test('stores SVG images without what could run scripts, as images without sizes', function () {
+    Storage::fake('public');
+    $svg = '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="120" height="60" onload="alert(1)">'
+        .'<script>alert(2)</script><a href="javascript:alert(3)"><rect width="120" height="60" onclick="alert(4)"/></a>'
+        .'<foreignObject><iframe src="javascript:alert(5)"></iframe></foreignObject></svg>';
+
+    $file = app(StoreFile::class)(UploadedFile::fake()->createWithContent('logo.svg', $svg));
+
+    $stored = Storage::disk('public')->get($file->filePath());
+    expect($stored)->toBe('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><a><rect width="120" height="60"/></a></svg>')
+        ->and($file->fileName())->toBe('logo.svg')
+        ->and($file->getMeta('metadata'))->toBe(['filesize' => strlen($stored), 'width' => 120, 'height' => 60])
+        ->and($file->isImage())->toBeTrue()
+        ->and($file->hasSizes())->toBeFalse()
+        ->and($file->img()->toHtml())->toBe('<img src="'.$file->url().'" width="120" height="60" loading="lazy" decoding="async" alt="" />');
+});
+
+test('reads the dimensions of SVG images from their width and height, or the aspect ratio of their viewBox', function (string $attributes, ?array $dimensions) {
+    Storage::fake('public');
+
+    $file = app(StoreFile::class)(UploadedFile::fake()->createWithContent('icon.svg', "<svg xmlns=\"http://www.w3.org/2000/svg\" $attributes><path d=\"M0 0h1v1H0z\"/></svg>"));
+
+    expect([$file->width(), $file->height()])->toBe($dimensions ?? [null, null]);
+})->with([
+    'width and height in pixels' => ['width="120px" height="60.4"', [120, 60]],
+    'a viewBox' => ['viewBox="0 0 24 12"', [24, 12]],
+    'a width and a viewBox' => ['width="48" viewBox="0,0,24,12"', [48, 24]],
+    'a height and a viewBox' => ['height="48" viewBox="0 0 24 12"', [96, 48]],
+    'a width in percents' => ['width="100%" height="50%"', null],
+]);
+
+test('refuses SVG images that are not valid', function () {
+    Storage::fake('public');
+
+    expect(fn () => app(StoreFile::class)(UploadedFile::fake()->createWithContent('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><rect></svg>')))
+        ->toThrow(DomainException::class, 'The file [logo] is not a valid SVG image.');
+
+    expect(File::count())->toBe(0)
+        ->and(Storage::disk('public')->allFiles())->toBe([]);
 });
 
 test('suffixes the file name with the first free number when it is taken', function () {

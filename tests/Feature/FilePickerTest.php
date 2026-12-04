@@ -79,7 +79,7 @@ test('image blocks show the chosen image of the library', function () {
     $entry = Page::sole();
 
     expect($entry->content->sole()->data['file'])->toBe($file->id);
-    get($entry->url())->assertOk()->assertSeeInOrder(['<img', 'src="'.e($file->url()).'"', 'alt="Waves on a sandy beach"', 'width="640" height="480"'], false);
+    get($entry->url())->assertOk()->assertSeeInOrder(['<img', 'src="'.e($file->url()).'"', 'width="640" height="480"', 'alt="Waves on a sandy beach"'], false);
 
     $entry->update(['content' => [['type' => 'image', 'data' => ['file' => $file->id, 'alt' => 'Our beach']]]]);
 

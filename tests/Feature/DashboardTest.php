@@ -37,12 +37,12 @@ test('the dashboard shows the icon of the site in browser tabs, beside its name 
     Setting::set('site_icon', $icon->id, 'core');
     $this->actingAs(User::factory()->create());
 
-    $image = '<img src="'.$icon->url().'" alt=""';
+    $image = '<img src="'.$icon->url().'"';
 
     $this->get(route('dashboard.home'))
         ->assertOk()
         ->assertSee('<link rel="icon" href="'.$icon->url().'" type="image/jpeg" />', false)
-        ->assertSeeInOrder(['id="admin-bar"', $image, 'data-slot="sidebar-header"', $image], false);
+        ->assertSeeInOrder(['id="admin-bar"', $image, 'alt=""', 'data-slot="sidebar-header"', $image, 'alt=""'], false);
 });
 
 test('the dashboard shows the logo of the site in place of its icon and name', function () {
