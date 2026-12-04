@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\StoreFile;
+use App\Concerns\ReceivesImageSizes;
 use App\Entries\File;
 use App\Facades\EntryType;
 use App\Listing\Action;
@@ -14,7 +15,6 @@ use App\Schema\WithSchema;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Number;
 use Livewire\Attributes\Computed;
@@ -25,6 +25,7 @@ use Livewire\WithFileUploads;
 
 new class extends Component
 {
+    use ReceivesImageSizes;
     use WithFileUploads;
     use WithListing;
     use WithSchema;
@@ -72,7 +73,7 @@ new class extends Component
         $this->validate(['uploads.*' => File::uploadRules()], [], ['uploads.*' => __('file')]);
 
         foreach ($this->uploads as $upload) {
-            $storeFile($upload, ['user_id' => Auth::id()]);
+            $this->storeUpload($storeFile, $upload);
         }
 
         $this->dispatch('toast', type: 'success', title: trans_choice(':count file uploaded.|:count files uploaded.', count($this->uploads)));

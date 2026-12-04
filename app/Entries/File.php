@@ -8,6 +8,7 @@ use App\Facades\ImageSizes;
 use App\Jobs\GenerateImageSizes;
 use App\Models\Entry;
 use Database\Factories\FileFactory;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,6 +44,12 @@ class File extends Entry
      * The MIME types of the images resized to the registered image sizes, keeping their format, and the animation of GIFs.
      */
     const RESIZABLE = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'];
+
+    /**
+     * The MIME types of the images the dashboard resizes in the browser while they upload, as browsers cannot encode AVIF images
+     * nor keep the animation of GIFs.
+     */
+    const BROWSER_RESIZABLE = ['image/jpeg', 'image/png', 'image/webp'];
 
     protected $attributes = [
         'status' => EntryStatus::Internal->value,
@@ -203,16 +210,43 @@ class File extends Entry
     }
 
     /**
-     * Resize the image to the sizes it is missing in the background, like sizes registered by a theme after it was added.
+     * Resize the image to the sizes it is missing in the background, like sizes registered by a theme after it was added, after the
+     * given delay when it is given, like to let the browser resize them first. The image is resized once at a time, so the sizes it is
+     * missing meanwhile are not resized again before then.
      */
-    public function generateMissingSizes(): void
+    public function generateMissingSizes(?DateTimeInterface $delay = null): void
     {
         if ($this->missingSizes()) {
-            GenerateImageSizes::dispatch($this);
+            GenerateImageSizes::dispatch($this)->delay($delay);
 
             // Resized now when the queue is sync.
             $this->unsetRelation('meta');
         }
+    }
+
+    /**
+     * Record the images the image was resized to, or the sizes it is not resized to as it is not larger than them, keyed by their size,
+     * deleting the resized images they replace.
+     *
+     * @param  array<string, array{signature: string}|array{signature: string, path: string, width: int, height: int}>  $resized
+     */
+    public function recordSizes(array $resized): void
+    {
+        // Read again, as the image may be resized meanwhile, like in the browser and on the server.
+        $this->unsetRelation('meta');
+        $sizes = $this->sizes();
+
+        foreach ($resized as $key => $size) {
+            $previous = $sizes[$key]['path'] ?? null;
+
+            if ($previous && $previous !== ($size['path'] ?? null)) {
+                Storage::disk(self::DISK)->delete($previous);
+            }
+
+            $sizes[$key] = $size;
+        }
+
+        $this->setMeta('metadata', [...$this->getMeta('metadata', []), 'sizes' => $sizes], 'core');
     }
 
     /**

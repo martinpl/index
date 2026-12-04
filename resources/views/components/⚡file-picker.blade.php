@@ -1,11 +1,11 @@
 <?php
 
 use App\Actions\StoreFile;
+use App\Concerns\ReceivesImageSizes;
 use App\Entries\File;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -19,6 +19,7 @@ use Livewire\WithFileUploads;
  */
 new class extends Component
 {
+    use ReceivesImageSizes;
     use WithFileUploads;
 
     /**
@@ -99,7 +100,7 @@ new class extends Component
             }
         }]], [], ['upload' => __('file')]);
 
-        $this->select($storeFile($this->upload, ['user_id' => Auth::id()])->getKey());
+        $this->select($this->storeUpload($storeFile, $this->upload)->getKey());
 
         $this->upload = null;
     }

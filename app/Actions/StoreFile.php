@@ -19,10 +19,12 @@ class StoreFile
      * resizing images to the registered image sizes in the background, and storing SVG images without what could run scripts.
      *
      * @param  array{name?: string, alt?: string|null, user_id?: int|null, parent_id?: int|null, owner?: string}  $attributes
+     * @param  bool  $resizedInBrowser  Whether the browser resizes the image while it uploads, so it is resized in the background
+     *                                  only later, to the sizes the browser does not send by then.
      *
      * @throws DomainException When the extension guessed from the file's contents may not be added to the file library, or an SVG image is invalid.
      */
-    public function __invoke(HttpFile $upload, array $attributes = []): File
+    public function __invoke(HttpFile $upload, array $attributes = [], bool $resizedInBrowser = false): File
     {
         $extension = $upload->guessExtension();
 
@@ -58,7 +60,7 @@ class StoreFile
         $file->setMeta('metadata', array_filter(['filesize' => $fileSize, 'width' => $width, 'height' => $height], filled(...)), 'core');
         $file->setMeta('alt', $attributes['alt'] ?? null, 'core');
 
-        $file->generateMissingSizes();
+        $file->generateMissingSizes($resizedInBrowser && in_array($mimeType, File::BROWSER_RESIZABLE, true) ? now()->addMinutes(2) : null);
 
         return $file;
     }

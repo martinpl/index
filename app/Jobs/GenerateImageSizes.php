@@ -47,36 +47,29 @@ class GenerateImageSizes implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        $disk = Storage::disk(File::DISK);
         $original = Image::fromStorage($path, File::DISK)->orient()->quality(self::QUALITY);
         $extension = pathinfo($path, PATHINFO_EXTENSION);
-        $sizes = $this->file->sizes();
+        $resized = [];
 
         foreach ($missing as $key => $size) {
-            $previous = $sizes[$key]['path'] ?? null;
-            $sizes[$key] = ['signature' => $size['signature']];
+            $resized[$key] = ['signature' => $size['signature']];
 
-            if ($resize = ImageSizes::resize($key, $width, $height)) {
-                try {
-                    $resized = $size['crop']
-                        ? $original->cover($resize['width'], $resize['height'])
-                        : $original->scale($resize['width'], $resize['height']);
-
-                    [$resizedWidth, $resizedHeight] = $resized->dimensions();
-                    $resizedPath = $this->file->sizesDirectory()."/$key-{$resizedWidth}x{$resizedHeight}.$extension";
-                    $disk->put($resizedPath, $resized->toBytes());
-
-                    $sizes[$key] += ['path' => $resizedPath, 'width' => $resizedWidth, 'height' => $resizedHeight];
-                } catch (ImageException) {
-                    // Recorded without an image, as the image cannot be resized.
-                }
+            if (! $resize = ImageSizes::resize($key, $width, $height)) {
+                continue;
             }
 
-            if ($previous && $previous !== ($sizes[$key]['path'] ?? null)) {
-                $disk->delete($previous);
+            try {
+                $image = $size['crop'] ? $original->cover($resize['width'], $resize['height']) : $original->scale($resize['width'], $resize['height']);
+                [$resizedWidth, $resizedHeight] = $image->dimensions();
+                $resizedPath = $this->file->sizesDirectory()."/$key-{$resizedWidth}x{$resizedHeight}.$extension";
+                Storage::disk(File::DISK)->put($resizedPath, $image->toBytes());
+
+                $resized[$key] += ['path' => $resizedPath, 'width' => $resizedWidth, 'height' => $resizedHeight];
+            } catch (ImageException) {
+                // Recorded without an image, as the image cannot be resized.
             }
         }
 
-        $this->file->setMeta('metadata', [...$this->file->getMeta('metadata', []), 'sizes' => $sizes], 'core');
+        $this->file->recordSizes($resized);
     }
 }

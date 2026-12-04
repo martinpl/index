@@ -40,15 +40,18 @@ test('chooses files of the type from the library, searching it', function () {
 
 test('uploads a file of the type to the library and chooses it', function () {
     Storage::fake('public');
+    $image = UploadedFile::fake()->image('beach.jpg');
 
     $picker = Livewire::test('file-picker', ['type' => 'image'])
         ->set('upload', UploadedFile::fake()->create('menu.pdf', 10, 'application/pdf'))
         ->assertHasErrors(['upload' => 'The file must be of the image type.'])
-        ->set('upload', UploadedFile::fake()->image('beach.jpg'))
+        ->set('upload', $image)
         ->assertHasNoErrors();
 
     expect(File::sole()->name)->toBe('beach');
-    $picker->assertSet('value', File::sole()->id)->assertSet('upload', null);
+    $picker->assertSet('value', File::sole()->id)
+        ->assertSet('upload', null)
+        ->assertSet('resizing', ['beach.jpg|'.$image->getSize() => File::sole()->id]);
 });
 
 test('only users who manage files can upload to the library', function () {
