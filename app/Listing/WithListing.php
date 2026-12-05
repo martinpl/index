@@ -199,6 +199,10 @@ trait WithListing
         if ($message) {
             $this->dispatch('toast', type: 'success', title: $message);
         }
+
+        if ($action->shouldReload()) {
+            $this->js('Livewire.navigate(window.location.href, { preserveScroll: true })');
+        }
     }
 
     /**

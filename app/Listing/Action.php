@@ -20,6 +20,8 @@ class Action
 
     protected bool $bulk = false;
 
+    protected bool $reload = false;
+
     protected ?string $confirmation = null;
 
     /**
@@ -101,6 +103,21 @@ class Action
     public function isBulk(): bool
     {
         return $this->bulk;
+    }
+
+    /**
+     * Reload the page after running the action, for actions changing more of the page than the listing, like the dashboard menu.
+     */
+    public function reload(bool $reload = true): static
+    {
+        $this->reload = $reload;
+
+        return $this;
+    }
+
+    public function shouldReload(): bool
+    {
+        return $this->reload;
     }
 
     /**

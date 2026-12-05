@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\InstallTheme;
+use App\Concerns\InstallsPackages;
 use App\Facades\Theme;
 use App\Listing\Action;
 use App\Listing\Column;
@@ -13,11 +15,17 @@ use Livewire\Component;
 
 new class extends Component
 {
+    use InstallsPackages;
     use WithListing;
 
     public function boot(): void
     {
         abort_unless(Gate::allows('themes.manage'), 403);
+    }
+
+    protected function installPackage(string $source): string
+    {
+        return Theme::manifest(Theme::path(app(InstallTheme::class)($source)))['name'];
     }
 
     /**
@@ -57,12 +65,14 @@ new class extends Component
             Action::make('activate')
                 ->label(__('Activate'))
                 ->icon('lucide-power')
+                ->reload()
                 ->visible(fn (array $theme): bool => $theme['status'] === 'inactive')
                 ->handle(fn (Collection $themes) => Theme::activate($themes->keys()->first()))
                 ->successMessage(fn (Collection $themes): string => __(':theme activated.', ['theme' => $themes->first()['name']])),
             Action::make('deactivate')
                 ->label(__('Deactivate'))
                 ->icon('lucide-power-off')
+                ->reload()
                 ->confirm(__('Are you sure you want to deactivate the theme? Without an active theme the site runs headless, serving no frontend.'))
                 ->visible(fn (array $theme): bool => $theme['status'] === 'active')
                 ->handle(fn (Collection $themes) => Theme::deactivate($themes->keys()->first()))
@@ -82,4 +92,11 @@ new class extends Component
 };
 ?>
 
-<x-listing :$listing />
+<x-slot:actions>
+    <x-package-installer.button for="theme-installer" :open="$adding">{{ __('Add Theme') }}</x-package-installer.button>
+</x-slot:actions>
+
+<div class="flex flex-col gap-8">
+    <x-package-installer.panel id="theme-installer" :open="$adding" />
+    <x-listing :$listing />
+</div>

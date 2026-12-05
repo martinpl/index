@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\InstallPlugin;
+use App\Concerns\InstallsPackages;
 use App\Facades\Plugin;
 use App\Listing\Action;
 use App\Listing\Column;
@@ -13,11 +15,22 @@ use Livewire\Component;
 
 new class extends Component
 {
+    use InstallsPackages;
     use WithListing;
+
+    public function mount(): void
+    {
+        $this->adding = request()->routeIs('dashboard.plugins.create');
+    }
 
     public function boot(): void
     {
         abort_unless(Gate::allows('plugins.manage'), 403);
+    }
+
+    protected function installPackage(string $source): string
+    {
+        return Plugin::manifest(Plugin::path(app(InstallPlugin::class)($source)))['name'];
     }
 
     /**
@@ -61,6 +74,7 @@ new class extends Component
             Action::make('activate')
                 ->label(__('Activate'))
                 ->icon('lucide-power')
+                ->reload()
                 ->bulk()
                 ->visible(fn (array $plugin): bool => $plugin['status'] === 'inactive')
                 ->handle(fn (Collection $plugins) => $plugins->keys()->each(fn (string $slug) => Plugin::activate($slug)))
@@ -68,6 +82,7 @@ new class extends Component
             Action::make('deactivate')
                 ->label(__('Deactivate'))
                 ->icon('lucide-power-off')
+                ->reload()
                 ->bulk()
                 ->visible(fn (array $plugin): bool => $plugin['status'] === 'active')
                 ->handle(fn (Collection $plugins) => $plugins->keys()->each(fn (string $slug) => Plugin::deactivate($slug)))
@@ -87,4 +102,11 @@ new class extends Component
 };
 ?>
 
-<x-listing :$listing />
+<x-slot:actions>
+    <x-package-installer.button for="plugin-installer" :open="$adding">{{ __('Add Plugin') }}</x-package-installer.button>
+</x-slot:actions>
+
+<div class="flex flex-col gap-8">
+    <x-package-installer.panel id="plugin-installer" :open="$adding" />
+    <x-listing :$listing />
+</div>

@@ -2,7 +2,9 @@
 
 use App\Facades\Theme;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
@@ -23,7 +25,19 @@ beforeEach(function () {
 
 afterEach(function () {
     File::deleteDirectory(base_path('themes/classic'));
+    File::deleteDirectory(base_path('themes/modern'));
 });
+
+function uploadedThemeArchive(string $slug): string
+{
+    $archive = tempnam(sys_get_temp_dir(), 'index-theme-');
+    $zip = new ZipArchive;
+    $zip->open($archive, ZipArchive::OVERWRITE);
+    $zip->addFromString("$slug/composer.json", json_encode(['name' => "index/$slug"]));
+    $zip->close();
+
+    return $archive;
+}
 
 test('users without the ability cannot manage themes', function () {
     get(route('dashboard.home'))->assertSee(route('dashboard.themes'));
@@ -52,10 +66,11 @@ test('shows the themes as a grid of cards by default, previewed by their screens
         ->assertSeeInOrder(['Classic', 'Howdy', '— Active']);
 });
 
-test('activates a theme, replacing the active one', function () {
+test('activates a theme, replacing the active one, and reloads the page for the changes it makes to the dashboard', function () {
     Livewire::test('pages::dashboard.themes')
         ->call('runAction', 'activate', 'classic')
         ->assertDispatched('toast', title: 'Classic activated.')
+        ->assertJs('Livewire.navigate(window.location.href, { preserveScroll: true })')
         ->assertSeeText('Classic — Active')
         ->assertDontSeeText('Howdy — Active');
 
@@ -63,10 +78,11 @@ test('activates a theme, replacing the active one', function () {
         ->and(Theme::isActive('howdy'))->toBeFalse();
 });
 
-test('deactivates the active theme, leaving no theme active', function () {
+test('deactivates the active theme, leaving no theme active, and reloads the page', function () {
     Livewire::test('pages::dashboard.themes')
         ->call('runAction', 'deactivate', 'howdy')
         ->assertDispatched('toast', title: 'Howdy deactivated.')
+        ->assertJs('Livewire.navigate(window.location.href, { preserveScroll: true })')
         ->assertDontSeeText('— Active');
 
     expect(Theme::list()->where('status', 'active'))->toBeEmpty();
@@ -78,4 +94,47 @@ test('does not activate a missing theme', function () {
         ->assertNotDispatched('toast');
 
     expect(Theme::isActive('howdy'))->toBeTrue();
+});
+
+test('installs a theme from an uploaded archive', function () {
+    $archive = uploadedThemeArchive('modern');
+
+    Livewire::test('pages::dashboard.themes')
+        ->set('upload', UploadedFile::fake()->createWithContent('modern.zip', File::get($archive)))
+        ->assertHasNoErrors()
+        ->assertDispatched('toast', title: 'Modern installed.')
+        ->assertSet('upload', null)
+        ->assertSee('Modern');
+
+    expect(base_path('themes/modern/composer.json'))->toBeFile()
+        ->and(Theme::isActive('howdy'))->toBeTrue();
+
+    File::delete($archive);
+});
+
+test('installs a theme from an URL', function () {
+    $archive = uploadedThemeArchive('modern');
+    Http::fake(['https://themes.example.com/modern.zip' => Http::response(File::get($archive))]);
+
+    Livewire::test('pages::dashboard.themes')
+        ->set('url', 'https://themes.example.com/modern.zip')
+        ->call('installFromUrl')
+        ->assertHasNoErrors()
+        ->assertDispatched('toast', title: 'Modern installed.')
+        ->assertSet('url', '');
+
+    expect(base_path('themes/modern/composer.json'))->toBeFile();
+
+    File::delete($archive);
+});
+
+test('refuses to install a theme that is already installed', function () {
+    $archive = uploadedThemeArchive('classic');
+
+    Livewire::test('pages::dashboard.themes')
+        ->set('upload', UploadedFile::fake()->createWithContent('classic.zip', File::get($archive)))
+        ->assertHasErrors(['upload' => 'Theme [classic] is already installed.'])
+        ->assertNotDispatched('toast');
+
+    File::delete($archive);
 });

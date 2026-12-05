@@ -288,6 +288,20 @@ class AdminMenus
             'position' => 80,
             'can' => 'plugins.manage',
         ]);
+        $menu->add('plugins.all', [
+            'title' => __('All Plugins'),
+            'url' => route('dashboard.plugins'),
+            'parent' => 'plugins',
+            'position' => 0,
+            'can' => 'plugins.manage',
+        ]);
+        $menu->add('plugins.create', [
+            'title' => __('Add Plugin'),
+            'url' => route('dashboard.plugins.create'),
+            'parent' => 'plugins',
+            'position' => 1,
+            'can' => 'plugins.manage',
+        ]);
 
         $menu->add('users', [
             'title' => __('Users'),

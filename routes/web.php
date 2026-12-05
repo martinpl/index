@@ -14,6 +14,7 @@ Route::prefix('dashboard')->name('dashboard.')->middleware(['auth', 'verified'])
     Route::livewire('terms/{type}', 'pages::dashboard.terms')->name('terms');
     Route::livewire('themes', 'pages::dashboard.themes')->name('themes');
     Route::livewire('plugins', 'pages::dashboard.plugins')->name('plugins');
+    Route::livewire('plugins/create', 'pages::dashboard.plugins')->name('plugins.create');
     Route::livewire('users', 'pages::dashboard.users')->name('users');
     Route::livewire('users/create', 'pages::dashboard.user')->name('users.create');
     Route::livewire('users/{user}', 'pages::dashboard.user')->whereNumber('user')->name('users.edit');

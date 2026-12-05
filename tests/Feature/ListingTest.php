@@ -123,7 +123,8 @@ test('runs a bulk action on the selected records of a collection it is visible f
     Livewire::test(PluginListing::class)
         ->set('selected', ['blog', 'seo'])
         ->call('runAction', 'activate')
-        ->assertSet('selected', []);
+        ->assertSet('selected', [])
+        ->assertNoJs();
 
     expect(PluginListing::$activated)->toBe(['seo']);
 });
