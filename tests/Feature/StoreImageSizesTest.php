@@ -62,3 +62,13 @@ test('does not replace the sizes the image was already resized to', function () 
     expect($stored)->toBe([])
         ->and($file->sizes()['medium']['path'])->toBe('files/sizes/medium.jpg');
 });
+
+test('leaves the cropped sizes cropped around another focus point than the image\'s to the server', function () {
+    Storage::fake('public');
+    $file = File::factory()->meta(['metadata' => ['width' => 1600, 'height' => 1200], 'focus' => ['x' => 20, 'y' => 50]])->create();
+
+    $stored = app(StoreImageSizes::class)($file, ['thumbnail' => UploadedFile::fake()->image('thumbnail.jpg', 300, 300), 'medium' => UploadedFile::fake()->image('medium.jpg', 768, 576)], ['x' => 50, 'y' => 50]);
+
+    expect($stored)->toBe(['medium'])
+        ->and($file->missingSizes())->toBe(['thumbnail', 'large']);
+});

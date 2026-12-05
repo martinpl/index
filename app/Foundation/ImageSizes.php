@@ -120,4 +120,31 @@ class ImageSizes
 
         return ['width' => $targetWidth, 'height' => $targetHeight];
     }
+
+    /**
+     * The area of an image of the given dimensions that a cropped size keeps, the largest one of the size's aspect ratio that fits in the
+     * image, centred on the given focus point as far as the image allows, or null when the size is not cropped or the image is not resized.
+     *
+     * @param  array{x: float|int, y: float|int}  $focus  The point of the image to keep in view, in percents of its width and height.
+     * @return array{x: int, y: int, width: int<1, max>, height: int<1, max>}|null
+     */
+    public function cropArea(string $key, int $width, int $height, array $focus = ['x' => 50, 'y' => 50]): ?array
+    {
+        $size = $this->get($key);
+
+        if (! $size || ! $size['crop'] || ! $resize = $this->resize($key, $width, $height)) {
+            return null;
+        }
+
+        $scale = max($resize['width'] / $width, $resize['height'] / $height);
+        $areaWidth = max(1, min($width, (int) round($resize['width'] / $scale)));
+        $areaHeight = max(1, min($height, (int) round($resize['height'] / $scale)));
+
+        return [
+            'x' => (int) round(min(max($width * $focus['x'] / 100 - $areaWidth / 2, 0), $width - $areaWidth)),
+            'y' => (int) round(min(max($height * $focus['y'] / 100 - $areaHeight / 2, 0), $height - $areaHeight)),
+            'width' => $areaWidth,
+            'height' => $areaHeight,
+        ];
+    }
 }

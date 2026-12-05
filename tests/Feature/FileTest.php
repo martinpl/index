@@ -160,6 +160,7 @@ test('groups files into types by their MIME type', function (string $mimeType, s
     ['image/webp', 'image'],
     ['video/mp4', 'video'],
     ['audio/mpeg', 'audio'],
+    ['application/zip', 'archive'],
     ['application/pdf', 'document'],
 ]);
 

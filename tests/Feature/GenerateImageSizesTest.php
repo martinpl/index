@@ -114,3 +114,24 @@ test('deletes the resized images with the file', function () {
 
     Storage::disk('public')->assertMissing($directory);
 });
+
+test('crops the cropped sizes again around the focus point of the image, keeping its other sizes', function () {
+    Storage::fake('public');
+    // Red on the left half, blue on the right one.
+    $image = imagecreatetruecolor(1000, 500);
+    imagefilledrectangle($image, 0, 0, 499, 499, imagecolorallocate($image, 255, 0, 0));
+    imagefilledrectangle($image, 500, 0, 999, 499, imagecolorallocate($image, 0, 0, 255));
+    $path = tempnam(sys_get_temp_dir(), 'png');
+    imagepng($image, $path);
+    $file = app(StoreFile::class)(new UploadedFile($path, 'flag.png', test: true));
+    [$thumbnail, $medium] = [$file->sizes()['thumbnail'], $file->sizes()['medium']];
+
+    $file->setFocus(0, 50);
+
+    $sizes = File::find($file->id)->sizes();
+    expect($sizes['thumbnail'])->toBe(['signature' => '300x300-crop@0,50', 'path' => $file->sizesDirectory().'/thumbnail-300x300-0-50.png', 'width' => 300, 'height' => 300])
+        ->and($sizes['medium'])->toBe($medium);
+    $cropped = imagecreatefromstring(Storage::disk('public')->get($sizes['thumbnail']['path']));
+    expect(imagecolorsforindex($cropped, imagecolorat($cropped, 250, 150)))->toMatchArray(['red' => 255, 'blue' => 0]);
+    Storage::disk('public')->assertMissing($thumbnail['path']);
+});

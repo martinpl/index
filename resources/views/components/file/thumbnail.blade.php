@@ -1,7 +1,7 @@
 @props(['file', 'class' => null])
 
 @php
-    $icons = ['image' => 'lucide-file-image', 'video' => 'lucide-file-video', 'audio' => 'lucide-file-audio', 'document' => 'lucide-file-text'];
+    $icons = ['image' => 'lucide-file-image', 'video' => 'lucide-file-video', 'audio' => 'lucide-file-audio', 'archive' => 'lucide-file-archive', 'document' => 'lucide-file-text'];
 @endphp
 
 @if ($file->isImage())

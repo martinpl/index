@@ -69,3 +69,12 @@ test('renders nothing for files that are not images, deleted files, and no file'
     'the ID of a deleted file' => fn () => 999,
     'no file' => fn () => null,
 ]);
+
+test('positions images covering their box on the focus point, within the area kept by cropped sizes', function () {
+    Storage::fake('public');
+    $file = app(StoreFile::class)(UploadedFile::fake()->image('beach.jpg', 1600, 1200));
+    $file->setFocus(25, 50);
+
+    expect(Blade::render("@image(\$file, 'medium')", ['file' => $file]))->toContain('style="object-position: 25% 50%"')
+        ->and(Blade::render("@image(\$file, 'thumbnail')", ['file' => $file]))->toContain('style="object-position: 33.3% 50%"');
+});

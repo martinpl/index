@@ -5,6 +5,7 @@ use App\Entries\File;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Js;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -106,6 +107,35 @@ test('edits the name and alternative text of an image', function () {
 
     assertDatabaseHas('entries', ['id' => $file->id, 'name' => 'Beach', 'slug' => 'img_0001']);
     expect($file->alt())->toBe('Waves on a sandy beach');
+});
+
+test('shows the edit URL of the file being edited, so it is still edited when the page is reloaded', function () {
+    $file = File::factory()->create();
+
+    filesPage()
+        ->call('runAction', 'edit', $file->id)
+        ->assertJs('history.replaceState(history.state, "", '.Js::from($file->editUrl()).' + location.search)')
+        ->call('resetForm')
+        ->assertJs('history.replaceState(history.state, "", '.Js::from(route('dashboard.entries', 'file')).' + location.search)');
+});
+
+test('sets the focus point of an image', function () {
+    Storage::fake('public');
+    $file = app(StoreFile::class)(UploadedFile::fake()->image('beach.jpg', 1000, 800));
+
+    filesPage()
+        ->call('runAction', 'edit', $file->id)
+        ->assertSet('focus', ['x' => 50, 'y' => 50])
+        ->set('focus', ['x' => 101, 'y' => 20])
+        ->call('save')
+        ->assertHasErrors(['focus.x' => 'between'])
+        ->set('focus.x', 30)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(File::find($file->id)->focus())->toBe(['x' => 30, 'y' => 20]);
+
+    filesPage()->call('runAction', 'edit', $file->id)->assertSet('focus', ['x' => 30, 'y' => 20]);
 });
 
 test('edits only the name of files other than images', function () {

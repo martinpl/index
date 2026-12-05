@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Resize an image of the file library to the registered sizes it was not resized to yet, or since they changed, recording them in its `metadata`.
+ * Resize an image of the file library to the registered sizes it was not resized to yet, or since they or its focus point changed, recording
+ * them in its `metadata`. Cropped sizes keep the area around the focus point of the image.
  * Sizes the image is not larger than, and the sizes it could not be resized to, like when it cannot be decoded, are recorded without
  * an image, so they are not tried again.
  */
@@ -48,20 +49,23 @@ class GenerateImageSizes implements ShouldBeUnique, ShouldQueue
         }
 
         $original = Image::fromStorage($path, File::DISK)->orient()->quality(self::QUALITY);
-        $extension = pathinfo($path, PATHINFO_EXTENSION);
+        $focus = $this->file->focus();
         $resized = [];
 
         foreach ($missing as $key => $size) {
-            $resized[$key] = ['signature' => $size['signature']];
+            $resized[$key] = ['signature' => $this->file->sizeSignature($size)];
 
             if (! $resize = ImageSizes::resize($key, $width, $height)) {
                 continue;
             }
 
             try {
-                $image = $size['crop'] ? $original->cover($resize['width'], $resize['height']) : $original->scale($resize['width'], $resize['height']);
+                // Cropped sizes keep the area around the focus point of the image.
+                $image = ($area = ImageSizes::cropArea($key, $width, $height, $focus))
+                    ? $original->crop($area['width'], $area['height'], $area['x'], $area['y'])->resize($resize['width'], $resize['height'])
+                    : $original->scale($resize['width'], $resize['height']);
                 [$resizedWidth, $resizedHeight] = $image->dimensions();
-                $resizedPath = $this->file->sizesDirectory()."/$key-{$resizedWidth}x{$resizedHeight}.$extension";
+                $resizedPath = $this->file->sizePath($size, $resizedWidth, $resizedHeight);
                 Storage::disk(File::DISK)->put($resizedPath, $image->toBytes());
 
                 $resized[$key] += ['path' => $resizedPath, 'width' => $resizedWidth, 'height' => $resizedHeight];

@@ -16,6 +16,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Js;
 use Illuminate\Support\Number;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -41,6 +42,13 @@ new class extends Component
      * The ID of the file being edited, or null when editing none.
      */
     public ?int $editing = null;
+
+    /**
+     * The focus point of the image being edited, in percents of its width and height.
+     *
+     * @var array{x: int, y: int}
+     */
+    public array $focus = File::CENTRE;
 
     /**
      * Whether the dropzone starts shown, as when the file library is opened at its create URL.
@@ -94,6 +102,13 @@ new class extends Component
 
         if ($file->isImage()) {
             $file->setMeta('alt', $values['alt'], 'core');
+
+            $focus = $this->validate([
+                'focus.x' => ['required', 'integer', 'between:0,100'],
+                'focus.y' => ['required', 'integer', 'between:0,100'],
+            ])['focus'];
+
+            $this->setFocus($file, $focus['x'], $focus['y']);
         }
 
         $this->dispatch('toast', type: 'success', title: __('File updated.'));
@@ -102,12 +117,30 @@ new class extends Component
     }
 
     /**
-     * Stop editing the file.
+     * Start editing the file, showing its edit URL, so it is still edited when the page is reloaded.
+     */
+    protected function editFile(File $file): void
+    {
+        $this->fillForm($file);
+        $this->replaceUrl($file->editUrl());
+    }
+
+    /**
+     * Stop editing the file, showing the URL of the file library again.
      */
     public function resetForm(): void
     {
         $this->fillForm();
         $this->resetValidation();
+        $this->replaceUrl(route('dashboard.entries', File::$type));
+    }
+
+    /**
+     * Show the given URL in the browser without loading it, keeping the query string of the listing's filters.
+     */
+    protected function replaceUrl(string $url): void
+    {
+        $this->js('history.replaceState(history.state, "", '.Js::from($url).' + location.search)');
     }
 
     /**
@@ -116,6 +149,7 @@ new class extends Component
     protected function fillForm(?File $file = null): void
     {
         $this->editing = $file?->getKey();
+        $this->focus = $file?->focus() ?? File::CENTRE;
         unset($this->editedFile);
         $this->fillValues($file ? ['name' => $file->name, 'alt' => $file->alt()] : []);
     }
@@ -157,7 +191,7 @@ new class extends Component
      */
     protected function tabs(): array
     {
-        $labels = ['image' => __('Images'), 'video' => __('Videos'), 'audio' => __('Audio'), 'document' => __('Documents')];
+        $labels = ['image' => __('Images'), 'video' => __('Videos'), 'audio' => __('Audio'), 'archive' => __('Archives'), 'document' => __('Documents')];
 
         return [
             Tab::make('all')->label(__('All')),
@@ -196,7 +230,7 @@ new class extends Component
             Action::make('edit')
                 ->label(__('Edit'))
                 ->icon('lucide-pencil')
-                ->handle(fn (Collection $files) => $this->fillForm($files->first())),
+                ->handle(fn (Collection $files) => $this->editFile($files->first())),
             Action::make('view')
                 ->label(__('View'))
                 ->icon('lucide-external-link')
@@ -257,7 +291,11 @@ new class extends Component
     <div @class(['grid items-start gap-8', 'lg:grid-cols-[minmax(0,2fr)_minmax(0,4fr)]' => $file])>
         @if ($file)
             <form wire:submit="save" wire:key="file-form-{{ $file->id }}" class="flex flex-col gap-6">
-                <x-file.thumbnail :$file class="aspect-video h-auto w-full" />
+                @if ($file->isImage() && $file->width() && $file->height())
+                    <x-file.focus-picker :$file wire:key="file-focus-{{ $file->id }}" />
+                @else
+                    <x-file.thumbnail :$file class="aspect-video h-auto w-full object-contain" />
+                @endif
                 <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
                     <dt class="text-muted-foreground">{{ __('File name') }}</dt>
                     <dd class="truncate">{{ $file->fileName() }}</dd>

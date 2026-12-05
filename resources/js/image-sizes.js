@@ -1,7 +1,11 @@
+/** The focus point of images without one, their centre. */
+const CENTRE = { x: 50, y: 50 };
+
 /**
  * Resizes the images chosen in a file dropzone to the registered image sizes in the browser while they upload, and sends the resized
- * images to the Livewire component once it stored their image (see `App\Concerns\ReceivesImageSizes`). The server checks them, and
- * resizes the image itself a little later to the sizes it did not get, like when the browser cannot encode the image's format.
+ * images to the Livewire component once it stored their image (see `App\Concerns\ReceivesImageSizes`), as well as the cropped sizes
+ * of images cropped again around their focus point once the component set it. The server checks them, and resizes the image itself
+ * a little later to the sizes it did not get, like when the browser cannot encode the image's format.
  *
  * @param {Array<{key: string, width: number|null, height: number|null, crop: boolean}>} sizes
  * @param {string[]} types The MIME types of the images to resize.
@@ -62,38 +66,74 @@ export function imageSizes(sizes, types) {
                 const resized = this.resizing.get(key);
                 this.resizing.delete(key);
 
-                if (!resized || !(key in stored)) {
-                    continue;
+                if (resized && key in stored) {
+                    this.sendSizes(key, resized, CENTRE);
+                }
+            }
+        },
+
+        /**
+         * Crop the image again to the cropped sizes around its focus point, once the component set it, and send them.
+         *
+         * @param {{componentId: string, key: string, url: string, name: string, type: string, focus: {x: number, y: number}}} image
+         */
+        crop({ componentId, key, url, name, type, focus }) {
+            if (componentId !== this.$wire.$id) {
+                return;
+            }
+
+            const cropped = this.resizingQueue.then(async () => {
+                const response = await fetch(url);
+
+                if (!response.ok) {
+                    throw new Error(`The image could not be loaded: ${response.status}`);
                 }
 
-                this.sendingQueue = this.sendingQueue
-                    .then(async () => {
-                        const images = await resized;
+                const file = new File([await response.blob()], name, { type });
 
-                        if (images.length) {
-                            await new Promise((resolve, reject) => {
-                                this.$wire.$uploadMultiple("resized", images, resolve, reject, () => {}, reject, false);
-                            });
-                        }
+                return resizeImage(file, sizes.filter((size) => size.crop), focus);
+            });
 
-                        await this.$wire.storeSizes(key);
-                    })
-                    // The server resizes the sizes it did not get.
-                    .catch(() => {});
-            }
+            this.resizingQueue = cropped.catch(() => {});
+            this.sendSizes(key, cropped, focus);
+        },
+
+        /**
+         * Send the resized images of the image once they are resized, cropped around the given focus point.
+         *
+         * @param {string} key
+         * @param {Promise<File[]>} resized
+         * @param {{x: number, y: number}} focus
+         */
+        sendSizes(key, resized, focus) {
+            this.sendingQueue = this.sendingQueue
+                .then(async () => {
+                    const images = await resized;
+
+                    if (images.length) {
+                        await new Promise((resolve, reject) => {
+                            this.$wire.$uploadMultiple("resized", images, resolve, reject, () => {}, reject, false);
+                        });
+                    }
+
+                    await this.$wire.storeSizes(key, focus);
+                })
+                // The server resizes the sizes it did not get.
+                .catch(() => {});
         },
     };
 }
 
 /**
- * The image resized to each of the sizes it is larger than, as files named after the size in the format of the image, leaving out
- * the sizes the browser cannot encode the image's format for.
+ * The image resized to each of the sizes it is larger than, as files named after the size in the format of the image, cropped around
+ * the focus point for cropped sizes, leaving out the sizes the browser cannot encode the image's format for.
  *
  * @param {File} file
  * @param {Array<{key: string, width: number|null, height: number|null, crop: boolean}>} sizes
+ * @param {{x: number, y: number}} focus
  * @returns {Promise<File[]>}
  */
-async function resizeImage(file, sizes) {
+async function resizeImage(file, sizes, focus = CENTRE) {
     const bitmap = await decode(file);
     const extension = file.name.split(".").pop();
     const images = [];
@@ -106,7 +146,7 @@ async function resizeImage(file, sizes) {
                 continue;
             }
 
-            const blob = await draw(bitmap, size.crop, target, file.type);
+            const blob = await draw(bitmap, size.crop ? cropArea(target, bitmap.width, bitmap.height, focus) : null, target, file.type);
 
             // Browsers encode the formats they cannot as PNG instead, like Safari for WebP.
             if (blob?.type === file.type) {
@@ -161,23 +201,39 @@ export function dimensions(size, width, height) {
 }
 
 /**
- * Draw the image at the given dimensions, cropped to their aspect ratio around its centre when cropping, and encode it.
+ * The area of the image a cropped size keeps, like `App\Foundation\ImageSizes::cropArea()`, the largest one of the aspect ratio of
+ * the dimensions it is resized to that fits in the image, centred on the focus point as far as the image allows.
+ *
+ * @param {{width: number, height: number}} target
+ * @param {number} width
+ * @param {number} height
+ * @param {{x: number, y: number}} focus The point of the image to keep in view, in percents of its width and height.
+ * @returns {number[]} The `x`, `y`, `width` and `height` of the area.
+ */
+export function cropArea(target, width, height, focus) {
+    const scale = Math.max(target.width / width, target.height / height);
+    const areaWidth = Math.max(1, Math.min(width, Math.round(target.width / scale)));
+    const areaHeight = Math.max(1, Math.min(height, Math.round(target.height / scale)));
+
+    return [
+        Math.round(Math.min(Math.max((width * focus.x) / 100 - areaWidth / 2, 0), width - areaWidth)),
+        Math.round(Math.min(Math.max((height * focus.y) / 100 - areaHeight / 2, 0), height - areaHeight)),
+        areaWidth,
+        areaHeight,
+    ];
+}
+
+/**
+ * Draw the area of the image at the given dimensions, the whole image unless cropped, and encode it.
  *
  * @param {ImageBitmap} bitmap
- * @param {boolean} crop
+ * @param {number[]|null} area
  * @param {{width: number, height: number}} target
  * @param {string} type
  * @returns {Promise<Blob|null>}
  */
-async function draw(bitmap, crop, target, type) {
-    let area = [0, 0, bitmap.width, bitmap.height];
-
-    if (crop) {
-        const scale = Math.max(target.width / bitmap.width, target.height / bitmap.height);
-        const width = target.width / scale;
-        const height = target.height / scale;
-        area = [(bitmap.width - width) / 2, (bitmap.height - height) / 2, width, height];
-    }
+async function draw(bitmap, area, target, type) {
+    area ??= [0, 0, bitmap.width, bitmap.height];
 
     // Halve the image a step at a time, as scaling it down at once skips pixels and looks jagged.
     let source = bitmap;

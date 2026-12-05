@@ -66,6 +66,15 @@ test('only users who manage files can upload to the library', function () {
     expect(File::count())->toBe(0);
 });
 
+test('links the chosen file to its edit page for users who manage files', function () {
+    $file = File::factory()->create();
+
+    Livewire::test('file-picker', ['value' => $file->id])->assertSee($file->editUrl());
+
+    actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage']));
+    Livewire::test('file-picker', ['value' => $file->id])->assertDontSee($file->editUrl());
+});
+
 test('image blocks show the chosen image of the library', function () {
     Setting::set('active_theme', 'howdy', 'core');
     $file = File::factory()->meta(['alt' => 'Waves on a sandy beach', 'metadata' => ['width' => 640, 'height' => 480]])->create();

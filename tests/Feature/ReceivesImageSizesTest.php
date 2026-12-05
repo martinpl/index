@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\StoreFile;
 use App\Entries\File;
 use App\Jobs\GenerateImageSizes;
 use App\Models\User;
@@ -29,7 +30,7 @@ test('stores the sizes resized in the browser, resizing the image on the server 
     Queue::assertPushed(GenerateImageSizes::class, fn (GenerateImageSizes $job): bool => $job->file->is($file) && $job->delay == now()->addMinutes(2));
 
     $page->set('resized', [UploadedFile::fake()->image('thumbnail.jpg', 300, 300), UploadedFile::fake()->image('medium.jpg', 768, 576)])
-        ->call('storeSizes', $key)
+        ->call('storeSizes', $key, ['x' => 50, 'y' => 50])
         ->assertSet('resizing', [])
         ->assertSet('resized', []);
 
@@ -56,9 +57,31 @@ test('ignores resized images sent for images it did not store', function () {
 
     Livewire::test('pages::dashboard.files')
         ->set('resized', [UploadedFile::fake()->image('thumbnail.jpg', 300, 300)])
-        ->call('storeSizes', 'beach.jpg|'.$file->id)
+        ->call('storeSizes', 'beach.jpg|'.$file->id, ['x' => 50, 'y' => 50])
         ->assertSet('resized', []);
 
     expect($file->sizes())->toBe([])
         ->and(Storage::disk('public')->allFiles())->toBe([]);
+});
+
+test('crops the image again around its focus point in the browser, cropping it on the server two minutes later when it does not', function () {
+    Storage::fake('public');
+    freezeTime();
+    $file = app(StoreFile::class)(UploadedFile::fake()->image('beach.jpg', 1600, 1200));
+    Queue::fake([GenerateImageSizes::class]);
+    $key = "focus|$file->id";
+
+    $page = Livewire::test('pages::dashboard.files')
+        ->call('runAction', 'edit', $file->id)
+        ->set('focus', ['x' => 20, 'y' => 50])
+        ->call('save')
+        ->assertDispatched('crop-image', key: $key, url: $file->url(), type: 'image/jpeg', focus: ['x' => 20, 'y' => 50])
+        ->assertSet('resizing', [$key => $file->id]);
+    Queue::assertPushed(GenerateImageSizes::class, fn (GenerateImageSizes $job): bool => $job->delay == now()->addMinutes(2));
+
+    $page->set('resized', [UploadedFile::fake()->image('thumbnail.jpg', 300, 300)])
+        ->call('storeSizes', $key, ['x' => 20, 'y' => 50]);
+
+    expect($file->sizes()['thumbnail'])->toMatchArray(['signature' => '300x300-crop@20,50', 'path' => $file->sizesDirectory().'/thumbnail-300x300-20-50.jpg'])
+        ->and($file->missingSizes())->toBe([]);
 });

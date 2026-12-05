@@ -36,9 +36,18 @@ class File extends Entry
     const DISK = 'public';
 
     /**
-     * The types files are grouped by, matching the first part of their MIME type, with documents for the rest.
+     * The types files are grouped by, matching the first part of their MIME type, with archives of the `ARCHIVES` MIME types,
+     * and documents for the rest.
      */
-    const TYPES = ['image', 'video', 'audio', 'document'];
+    const TYPES = ['image', 'video', 'audio', 'document', 'archive'];
+
+    /**
+     * The MIME types of archives, like ZIP files.
+     */
+    const ARCHIVES = [
+        'application/zip', 'application/x-zip-compressed', 'application/x-7z-compressed', 'application/vnd.rar', 'application/x-rar-compressed',
+        'application/x-tar', 'application/gzip', 'application/x-gzip', 'application/x-bzip2', 'application/x-xz',
+    ];
 
     /**
      * The MIME types of the images resized to the registered image sizes, keeping their format, and the animation of GIFs.
@@ -50,6 +59,11 @@ class File extends Entry
      * nor keep the animation of GIFs.
      */
     const BROWSER_RESIZABLE = ['image/jpeg', 'image/png', 'image/webp'];
+
+    /**
+     * The focus point of images without one, their centre.
+     */
+    const CENTRE = ['x' => 50, 'y' => 50];
 
     protected $attributes = [
         'status' => EntryStatus::Internal->value,
@@ -204,9 +218,96 @@ class File extends Entry
 
         return array_keys(array_filter(
             ImageSizes::list()->all(),
-            fn (array $size, string $key): bool => ($sizes[$key]['signature'] ?? null) !== $size['signature'],
+            fn (array $size, string $key): bool => ($sizes[$key]['signature'] ?? null) !== $this->sizeSignature($size),
             ARRAY_FILTER_USE_BOTH,
         ));
+    }
+
+    /**
+     * The signature of the image resized to the registered size, which is the size's own, with the focus point of the image for
+     * cropped sizes, so the image is resized again when either changes, like `300x300-crop@25,60`.
+     *
+     * @param  array{signature: string, crop: bool}  $size
+     */
+    public function sizeSignature(array $size): string
+    {
+        $focus = $this->focus();
+
+        return $size['crop'] && $this->hasFocus() ? "{$size['signature']}@{$focus['x']},{$focus['y']}" : $size['signature'];
+    }
+
+    /**
+     * The path of the image resized to the size and dimensions, in the sizes directory, with the focus point of cropped sizes,
+     * so their URL changes with it, like `thumbnail-300x300.jpg` or `thumbnail-300x300-25-60.jpg`.
+     *
+     * @param  array{key: string, crop: bool}  $size
+     */
+    public function sizePath(array $size, int $width, int $height): string
+    {
+        $focus = $this->focus();
+        $suffix = $size['crop'] && $this->hasFocus() ? "-{$focus['x']}-{$focus['y']}" : '';
+
+        return $this->sizesDirectory()."/{$size['key']}-{$width}x{$height}$suffix.".pathinfo((string) $this->filePath(), PATHINFO_EXTENSION);
+    }
+
+    /**
+     * The point of the image kept in view when it is cropped, in percents of its width and height, its centre unless set.
+     *
+     * @return array{x: int, y: int}
+     */
+    public function focus(): array
+    {
+        return $this->getMeta('focus', self::CENTRE);
+    }
+
+    /**
+     * Whether the image has a focus point other than its centre.
+     */
+    public function hasFocus(): bool
+    {
+        return $this->focus() !== self::CENTRE;
+    }
+
+    /**
+     * Set the point of the image kept in view when it is cropped, in percents of its width and height, cropping its cropped sizes
+     * again around it in the background, after the given delay when it is given, like to let the browser crop them first.
+     *
+     * @return bool Whether the focus point changed.
+     */
+    public function setFocus(int $x, int $y, ?DateTimeInterface $delay = null): bool
+    {
+        $focus = ['x' => max(0, min(100, $x)), 'y' => max(0, min(100, $y))];
+
+        if ($focus === $this->focus()) {
+            return false;
+        }
+
+        $this->setMeta('focus', $focus === self::CENTRE ? null : $focus, 'core');
+        $this->generateMissingSizes($delay);
+
+        return true;
+    }
+
+    /**
+     * The focus point within the image resized to the given size, in percents of its width and height, which moves within the
+     * area cropped for cropped sizes.
+     *
+     * @return array{x: float|int, y: float|int}
+     */
+    protected function focusIn(string $size): array
+    {
+        $focus = $this->focus();
+        $width = $this->width();
+        $height = $this->height();
+
+        if (! $width || ! $height || ! isset($this->resizedImages()[$size]) || ! $area = ImageSizes::cropArea($size, $width, $height, $focus)) {
+            return $focus;
+        }
+
+        return [
+            'x' => round(max(0, min(100, ($width * $focus['x'] / 100 - $area['x']) / $area['width'] * 100)), 1),
+            'y' => round(max(0, min(100, ($height * $focus['y'] / 100 - $area['y']) / $area['height'] * 100)), 1),
+        ];
     }
 
     /**
@@ -272,8 +373,9 @@ class File extends Entry
 
     /**
      * The `img` tag of the image resized to the given image size, `large` by default, with the `srcset` of its other sizes of the same
-     * aspect ratio, its alternative text, and lazy loading. The given attributes replace these, removed when `false` or `null`, but for
-     * a `null` `alt`, and the `sizes` go with the `srcset`, like for images shown at a fixed size with `['srcset' => false]`.
+     * aspect ratio, its alternative text, lazy loading, and the `object-position` of its focus point, for images covering their box.
+     * The given attributes replace these, removed when `false` or `null`, but for a `null` `alt`, and the `sizes` go with the `srcset`,
+     * like for images shown at a fixed size with `['srcset' => false]`.
      *
      * @param  array<string, scalar|null>  $attributes
      */
@@ -282,6 +384,7 @@ class File extends Entry
         $image = $this->sized($size);
 
         $srcset = $this->srcset($image);
+        $focus = $this->hasFocus() ? $this->focusIn($size) : null;
 
         $attributes = [
             'src' => $image['url'],
@@ -291,6 +394,7 @@ class File extends Entry
             'height' => $image['height'],
             'loading' => 'lazy',
             'decoding' => 'async',
+            'style' => $focus ? "object-position: {$focus['x']}% {$focus['y']}%" : null,
             ...$attributes,
             'alt' => $attributes['alt'] ?? $this->alt() ?? '',
         ];
@@ -404,7 +508,11 @@ class File extends Entry
     {
         $type = strstr($mimeType, '/', true);
 
-        return in_array($type, ['image', 'video', 'audio'], true) ? $type : 'document';
+        return match (true) {
+            in_array($type, ['image', 'video', 'audio'], true) => $type,
+            in_array($mimeType, self::ARCHIVES, true) => 'archive',
+            default => 'document',
+        };
     }
 
     /**
@@ -433,6 +541,16 @@ class File extends Entry
     #[Scope]
     protected function ofType(Builder $query, string $type): void
     {
+        if ($type === 'archive') {
+            $query->where(function (Builder $query): void {
+                foreach (self::ARCHIVES as $mimeType) {
+                    $query->orWhere(fn (Builder $query) => $query->whereMeta('mime_type', $mimeType));
+                }
+            });
+
+            return;
+        }
+
         if ($type !== 'document') {
             $query->whereMeta('mime_type', 'like', "$type/%");
 
@@ -441,6 +559,10 @@ class File extends Entry
 
         foreach (['image', 'video', 'audio'] as $other) {
             $query->whereMeta('mime_type', 'not like', "$other/%");
+        }
+
+        foreach (self::ARCHIVES as $mimeType) {
+            $query->whereMeta('mime_type', '!=', $mimeType);
         }
     }
 }

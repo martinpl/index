@@ -2,7 +2,8 @@
     Uploads the files dropped on it or chosen with it to the Livewire `model` property,
     which takes a list of files when `multiple`, or a single file otherwise.
     Resizes the images to the image sizes in the browser meanwhile, sending them to
-    components using `App\Concerns\ReceivesImageSizes` once they store the images.
+    components using `App\Concerns\ReceivesImageSizes` once they store the images,
+    and crops images again around their focus point once these components set it.
 --}}
 @props(['model', 'multiple' => true])
 
@@ -19,6 +20,7 @@
         x-on:livewire-upload-finish="send()"
         x-on:livewire-upload-error="send(true)"
         x-on:livewire-upload-cancel="send(true)"
+        x-on:crop-image.window="crop($event.detail)"
     >
         <x-ui.file-upload
             wire:model="{{ $model }}"

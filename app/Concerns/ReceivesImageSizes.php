@@ -12,7 +12,8 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
  * Lets the file dropzone of a Livewire component resize the images it uploads in the browser, sending the resized images once the
- * component stored their image. The images are resized on the server in the background a little later, to the sizes not sent by then.
+ * component stored their image, and crop images again around their focus point once the component set it. The images are resized on
+ * the server in the background a little later, to the sizes not sent by then.
  */
 trait ReceivesImageSizes
 {
@@ -46,21 +47,50 @@ trait ReceivesImageSizes
     }
 
     /**
-     * Store the images resized in the browser as the sizes of the image stored from the given upload.
+     * Set the focus point of the image, cropping its cropped sizes again around it in the browser when it can, which sends them like
+     * the sizes of an upload, or on the server a little later for the sizes it does not send by then.
      */
-    public function storeSizes(string $upload, StoreImageSizes $storeImageSizes): void
+    protected function setFocus(File $file, int $x, int $y): void
+    {
+        $inBrowser = in_array($file->mimeType(), File::BROWSER_RESIZABLE, true);
+
+        if (! $file->setFocus($x, $y, $inBrowser ? now()->addMinutes(2) : null) || ! $inBrowser) {
+            return;
+        }
+
+        $key = "focus|{$file->getKey()}";
+        $this->resizing[$key] = $file->getKey();
+
+        $this->dispatch('crop-image', componentId: $this->getId(), key: $key, url: $file->url(), name: $file->fileName(), type: $file->mimeType(), focus: $file->focus());
+    }
+
+    /**
+     * Store the images resized in the browser as the sizes of the image stored from the given upload, or of the image cropped again
+     * around its focus point, cropped around the given focus point.
+     *
+     * @param  array{x: int, y: int}  $focus
+     */
+    public function storeSizes(string $upload, array $focus, StoreImageSizes $storeImageSizes): void
     {
         abort_unless(Gate::allows('entries.file.manage'), 403);
 
         $id = $this->resizing[$upload] ?? null;
         unset($this->resizing[$upload]);
 
-        $this->validate(['resized' => ['array', 'max:20'], 'resized.*' => ['file', 'max:51200']]);
+        $this->validate([
+            'resized' => ['array', 'max:20'],
+            'resized.*' => ['file', 'max:51200'],
+        ]);
+
+        validator(['focus' => $focus], [
+            'focus.x' => ['required', 'integer', 'between:0,100'],
+            'focus.y' => ['required', 'integer', 'between:0,100'],
+        ])->validate();
 
         if ($id && $file = File::find($id)) {
             $images = collect($this->resized)->keyBy(fn (TemporaryUploadedFile $image): string => pathinfo($image->getClientOriginalName(), PATHINFO_FILENAME));
 
-            $storeImageSizes($file, $images->all());
+            $storeImageSizes($file, $images->all(), $focus);
         }
 
         foreach ($this->resized as $image) {

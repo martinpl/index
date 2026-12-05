@@ -128,6 +128,19 @@ new class extends Component
                 <span class="truncate font-medium">{{ $this->selected->name }}</span>
                 <span class="text-muted-foreground truncate text-xs">{{ $this->selected->fileName() }}</span>
             </div>
+            @can('entries.file.manage')
+                <x-ui.button
+                    :href="$this->selected->editUrl()"
+                    target="_blank"
+                    variant="ghost"
+                    size="icon"
+                    class="size-8"
+                    :aria-label="__('Edit file')"
+                    :title="__('Edit file')"
+                >
+                    <x-lucide-pencil />
+                </x-ui.button>
+            @endcan
             <x-ui.button
                 type="button"
                 variant="ghost"
