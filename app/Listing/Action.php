@@ -22,7 +22,10 @@ class Action
 
     protected bool $reload = false;
 
-    protected ?string $confirmation = null;
+    /**
+     * @var string|(Closure(mixed): string)|null
+     */
+    protected string|Closure|null $confirmation = null;
 
     /**
      * @var (Closure(mixed): bool)|null
@@ -122,17 +125,22 @@ class Action
 
     /**
      * Ask the user to confirm before running the action.
+     *
+     * @param  string|Closure(mixed): string  $confirmation  A closure receives the record, or null for the selected records of a bulk action.
      */
-    public function confirm(string $confirmation): static
+    public function confirm(string|Closure $confirmation): static
     {
         $this->confirmation = $confirmation;
 
         return $this;
     }
 
-    public function getConfirmation(): ?string
+    /**
+     * The question confirming the action on the given record, or on the selected records of a bulk action when none is given.
+     */
+    public function getConfirmation(mixed $record = null): ?string
     {
-        return $this->confirmation;
+        return value($this->confirmation, $record);
     }
 
     /**

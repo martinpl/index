@@ -39,11 +39,17 @@ trait HasMeta
         $this->unsetRelation('meta');
     }
 
+    /**
+     * Forget the meta, deleting it through the model, so its `deleted` listeners run.
+     */
     public function forgetMeta(string $key): int
     {
         $this->unsetRelation('meta');
 
-        return $this->meta()->where('key', $key)->delete();
+        $meta = $this->meta()->where('key', $key)->get();
+        $meta->each->delete();
+
+        return $meta->count();
     }
 
     /**

@@ -70,6 +70,18 @@ trait HasSchema
     }
 
     /**
+     * The IDs of the files of the file library the given values of the child fields hold.
+     *
+     * @return list<int>
+     */
+    protected function childFileIds(mixed $values): array
+    {
+        $values = is_array($values) ? $values : [];
+
+        return array_merge(...array_map(fn (Field $field): array => $field->getFileIds($values[$field->name] ?? null), $this->getChildFields()));
+    }
+
+    /**
      * @return array<string, list<mixed>>
      */
     protected function childRules(string $path): array

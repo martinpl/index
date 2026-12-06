@@ -116,6 +116,21 @@ class Metabox
     }
 
     /**
+     * The visible fields of any metabox stored as the meta of the given key, leaving out the fields of metaboxes storing them
+     * elsewhere through their `save` callback.
+     *
+     * @return list<Field>
+     */
+    public function fieldsFor(string $meta): array
+    {
+        $fields = $this->list()
+            ->reject(fn (array $metabox): bool => (bool) $metabox['save'])
+            ->flatMap(fn (array $metabox): array => $this->form($metabox['key'])->getChildFields());
+
+        return array_values($fields->filter(fn (Field $field): bool => $field->name === $meta)->all());
+    }
+
+    /**
      * The values of the metabox stored as meta of the model, or read by its `values` callback, keyed by field name,
      * falling back to each field's default.
      *

@@ -157,7 +157,7 @@ new class extends Component
     #[Computed]
     public function editedFile(): ?File
     {
-        return $this->editing ? File::with(['meta', 'user'])->findOrFail($this->editing) : null;
+        return $this->editing ? File::with(['meta', 'user', 'usages.entry'])->findOrFail($this->editing) : null;
     }
 
     /**
@@ -183,7 +183,7 @@ new class extends Component
      */
     protected function records(): Builder
     {
-        return File::with(['meta', 'user']);
+        return File::with(['meta', 'user'])->withCount('usages');
     }
 
     /**
@@ -198,6 +198,7 @@ new class extends Component
             ...array_map(fn (string $type): Tab => Tab::make($type)
                 ->label($labels[$type])
                 ->query(fn (Builder $query) => $query->ofType($type)), File::TYPES),
+            Tab::make('unused')->label(__('Not used'))->query(fn (Builder $query) => $query->doesntHave('usages')),
         ];
     }
 
@@ -240,7 +241,12 @@ new class extends Component
                 ->icon('lucide-trash-2')
                 ->destructive()
                 ->bulk()
-                ->confirm(__('Are you sure you want to permanently delete the selected files?'))
+                ->confirm(fn (?File $file): string => $file?->usages_count
+                    ? trans_choice(
+                        'This file is used in :count place, where it will disappear. Are you sure you want to permanently delete it?|This file is used in :count places, where it will disappear. Are you sure you want to permanently delete it?',
+                        $file->usages_count,
+                    )
+                    : __('Are you sure you want to permanently delete the selected files?'))
                 ->handle(function (Collection $files): void {
                     $files->each->delete();
 
@@ -317,6 +323,27 @@ new class extends Component
                         @endif
                     </dd>
                 </dl>
+                <section class="flex flex-col gap-2" aria-labelledby="file-usages">
+                    <h3 id="file-usages" class="text-sm font-medium">{{ __('Used in') }}</h3>
+                    @forelse ($file->usages as $usage)
+                        @php($place = $usage->describe())
+                        <div class="flex min-w-0 flex-col text-sm" wire:key="file-usage-{{ $usage->id }}">
+                            <span class="flex items-center gap-2">
+                                @if ($place['url'])
+                                    <a href="{{ $place['url'] }}" wire:navigate class="truncate hover:underline">{{ $place['title'] }}</a>
+                                @else
+                                    <span class="truncate">{{ $place['title'] }}</span>
+                                @endif
+                                @if ($place['trashed'])
+                                    <x-ui.badge variant="outline" size="sm">{{ __('Trash') }}</x-ui.badge>
+                                @endif
+                            </span>
+                            <span class="text-muted-foreground truncate text-xs">{{ $place['context'] }}</span>
+                        </div>
+                    @empty
+                        <p class="text-muted-foreground text-sm">{{ __('This file is not used anywhere.') }}</p>
+                    @endforelse
+                </section>
                 <x-ui.field>
                     <x-ui.field-label for="file-url">{{ __('File URL') }}</x-ui.field-label>
                     <div class="flex gap-2" x-data="{ copied: false }">

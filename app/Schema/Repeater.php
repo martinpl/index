@@ -42,4 +42,9 @@ class Repeater extends Field
             ->values()
             ->all();
     }
+
+    public function getFileIds(mixed $value): array
+    {
+        return array_merge(...array_map($this->childFileIds(...), is_array($value) ? array_values($value) : []));
+    }
 }

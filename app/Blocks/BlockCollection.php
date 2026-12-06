@@ -17,4 +17,14 @@ class BlockCollection extends Collection implements Htmlable
     {
         return $this->toBase()->map(fn (Block $block): string => $block->toHtml())->filter()->implode("\n");
     }
+
+    /**
+     * The IDs of the files of the file library chosen in the blocks.
+     *
+     * @return list<int>
+     */
+    public function fileIds(): array
+    {
+        return array_merge(...$this->toBase()->map(fn (Block $block): array => $block->fileIds())->all());
+    }
 }

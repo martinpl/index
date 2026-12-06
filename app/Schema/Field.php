@@ -118,6 +118,17 @@ abstract class Field extends Component
     }
 
     /**
+     * The IDs of the files of the file library the given value of the field holds, so the file library knows where its files are used,
+     * none unless the field chooses files, like the file picker, or holds fields that do.
+     *
+     * @return list<int>
+     */
+    public function getFileIds(mixed $value): array
+    {
+        return [];
+    }
+
+    /**
      * The id of the input rendered for the given path.
      */
     public function id(string $path): string

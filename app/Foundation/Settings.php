@@ -84,6 +84,24 @@ class Settings
         return array_merge(...array_map(fn (Component $component): array => $component->getFields(), $this->schema($key)));
     }
 
+    /**
+     * The key of the page whose visible field stores the setting of the given key, or null when no page stores it.
+     */
+    public function pageFor(string $setting): ?string
+    {
+        return $this->list()->keys()->first(fn (string $key): bool => collect($this->fields($key))->contains('name', $setting));
+    }
+
+    /**
+     * The visible field of any page storing the setting of the given key, or null when no page stores it.
+     */
+    public function fieldFor(string $setting): ?Field
+    {
+        $page = $this->pageFor($setting);
+
+        return $page ? collect($this->fields($page))->firstWhere('name', $setting) : null;
+    }
+
     public function allows(string $key): bool
     {
         $can = $this->pages[$key]['can'] ?? null;

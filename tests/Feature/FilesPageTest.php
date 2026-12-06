@@ -2,6 +2,9 @@
 
 use App\Actions\StoreFile;
 use App\Entries\File;
+use App\Enums\EntryStatus;
+use App\Models\Entry;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -171,4 +174,44 @@ test('deletes the selected files from the disk', function () {
     assertModelExists($kept);
     Storage::disk('public')->assertMissing($paths);
     Storage::disk('public')->assertExists($kept->filePath());
+});
+
+test('shows where the edited file is used, linking to the entries and settings choosing it, marking trashed entries', function () {
+    $file = File::factory()->create();
+    $about = Entry::factory()->create(['type' => 'page', 'name' => 'About us', 'content' => [['type' => 'image', 'data' => ['file' => $file->id]]]]);
+    $news = Entry::factory()->create(['type' => 'page', 'name' => 'Old news', 'status' => EntryStatus::Trash->value]);
+    $news->setMeta('thumbnail', $file->id, 'core');
+    Setting::set('site_logo', $file->id, 'core');
+
+    filesPage()
+        ->call('runAction', 'edit', $file->id)
+        ->assertSeeInOrder(['Used in', 'About us', 'Page', 'Content', 'Old news', 'Trash', 'Page', 'Thumbnail', 'General Settings', 'Site logo'])
+        ->assertSee([$about->editUrl(), $news->editUrl(), route('dashboard.settings', 'general')]);
+});
+
+test('shows that the edited file is not used anywhere', function () {
+    $file = File::factory()->create();
+
+    filesPage()
+        ->call('runAction', 'edit', $file->id)
+        ->assertSee('This file is not used anywhere.');
+});
+
+test('lists the files not used anywhere in their own tab', function () {
+    $logo = File::factory()->create(['name' => 'Logo']);
+    File::factory()->create(['name' => 'Leftover']);
+    Setting::set('site_logo', $logo->id, 'core');
+
+    filesPage()
+        ->assertSeeText('Not used')
+        ->set('tab', 'unused')
+        ->assertSee('Leftover')
+        ->assertDontSee('Logo');
+});
+
+test('warns that a used file disappears from where it is used when it is deleted', function () {
+    $file = File::factory()->create();
+    Setting::set('site_logo', $file->id, 'core');
+
+    filesPage()->assertSee('This file is used in 1 place, where it will disappear. Are you sure you want to permanently delete it?');
 });

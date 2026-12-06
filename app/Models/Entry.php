@@ -83,6 +83,12 @@ class Entry extends Model
             $query->where($query->qualifyColumn('status'), EntryStatus::Publish);
         });
 
+        static::saved(function (Entry $entry): void {
+            if ($entry->isDirty('content')) {
+                FileUsage::recordContent($entry);
+            }
+        });
+
         if (static::class !== self::class) {
             static::addGlobalScope('type', function (Builder $query): void {
                 $query->where($query->qualifyColumn('type'), static::$type);

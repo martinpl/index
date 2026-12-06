@@ -2,6 +2,7 @@
 
 namespace App\Blocks;
 
+use App\Facades\BlockType;
 use App\Facades\Filter;
 use App\Schema\Component;
 use Illuminate\Contracts\Support\Arrayable;
@@ -87,6 +88,16 @@ abstract class Block implements Arrayable, Htmlable, JsonSerializable
             $html instanceof Htmlable => $html->toHtml(),
             default => $html,
         }), $this);
+    }
+
+    /**
+     * The IDs of the files of the file library chosen in the block's fields, like the image of an image block.
+     *
+     * @return list<int>
+     */
+    public function fileIds(): array
+    {
+        return BlockType::form($this->type())->getFileIds($this->data);
     }
 
     /**

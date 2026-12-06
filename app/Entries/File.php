@@ -7,11 +7,13 @@ use App\Facades\Filter;
 use App\Facades\ImageSizes;
 use App\Jobs\GenerateImageSizes;
 use App\Models\Entry;
+use App\Models\FileUsage;
 use Database\Factories\FileFactory;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 
@@ -101,6 +103,16 @@ class File extends Entry
         static::addGlobalScope('published', function (Builder $query): void {
             $query->where($query->qualifyColumn('status'), EntryStatus::Internal);
         });
+    }
+
+    /**
+     * Where the file is chosen, like in the content or thumbnail of entries, or in settings.
+     *
+     * @return HasMany<FileUsage, $this>
+     */
+    public function usages(): HasMany
+    {
+        return $this->hasMany(FileUsage::class, 'file_id');
     }
 
     /**

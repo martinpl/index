@@ -26,6 +26,8 @@ class Setting extends Model
     {
         static::saved(fn (Setting $setting) => app(SettingCache::class)->put($setting->key, $setting->value));
         static::deleted(fn (Setting $setting) => app(SettingCache::class)->forget($setting->key));
+        static::saved(FileUsage::recordSetting(...));
+        static::deleted(FileUsage::recordSetting(...));
     }
 
     protected function casts(): array
@@ -69,10 +71,16 @@ class Setting extends Model
         ));
     }
 
+    /**
+     * Forget the setting, deleting it through the model, so its `deleted` listeners run.
+     */
     public static function forget(string $key): int
     {
         app(SettingCache::class)->forget($key);
 
-        return static::query()->where('key', $key)->delete();
+        $settings = static::query()->where('key', $key)->get();
+        $settings->each->delete();
+
+        return $settings->count();
     }
 }

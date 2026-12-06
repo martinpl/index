@@ -55,4 +55,11 @@ class FilePicker extends Field
     {
         return blank($value) ? null : (int) $value;
     }
+
+    public function getFileIds(mixed $value): array
+    {
+        $id = $this->cast($value);
+
+        return $id ? [$id] : [];
+    }
 }

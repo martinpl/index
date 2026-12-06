@@ -13,6 +13,12 @@ class EntryMeta extends Meta
 
     protected $table = 'entry_meta';
 
+    protected static function booted(): void
+    {
+        static::saved(FileUsage::recordMeta(...));
+        static::deleted(FileUsage::recordMeta(...));
+    }
+
     /**
      * @return BelongsTo<Entry, $this>
      */
