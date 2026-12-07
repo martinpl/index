@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EntryStatus;
 use App\Facades\TermType;
 use App\Listing\Action;
 use App\Listing\Column;
@@ -32,7 +33,7 @@ new class extends Component
 
     public function mount(string $type): void
     {
-        abort_unless(TermType::has($type), 404);
+        abort_unless(TermType::get($type)['ui'] ?? false, 404);
 
         $this->type = $type;
         $this->fillForm();
@@ -48,7 +49,7 @@ new class extends Component
      */
     public function save(): void
     {
-        $term = $this->editing ? Term::where('type', $this->type)->findOrFail($this->editing) : null;
+        $term = $this->editing ? Term::whereType($this->type)->findOrFail($this->editing) : null;
 
         $attributes = $this->validateValues();
         $name = __(TermType::get($this->type)['name']);
@@ -112,29 +113,27 @@ new class extends Component
     }
 
     /**
-     * The terms of the type that may be the parent of the edited term, excluding itself and its descendants.
+     * The terms of the type that may be the parent of the edited term, leaving out itself and the terms under it.
      *
      * @return array<int, string>
      */
     protected function parentOptions(): array
     {
-        $terms = Term::where('type', $this->type)->orderBy('name')->get(['id', 'name', 'parent_id']);
-        $excluded = collect($this->editing ? [$this->editing] : []);
-
-        do {
-            $count = $excluded->count();
-            $excluded = $excluded->merge($terms->whereIn('parent_id', $excluded)->modelKeys())->unique();
-        } while ($excluded->count() > $count);
-
-        return $terms->except($excluded->all())->pluck('name', 'id')->all();
+        return $this->editing
+            ? Term::whereType($this->type)->findOrFail($this->editing)->parentChoices()
+            : Term::choices($this->type);
     }
 
     /**
+     * The terms of the type, counting their published entries, and their internal ones, like the files in folders.
+     *
      * @return Builder<Term>
      */
     protected function records(): Builder
     {
-        return Term::with('parent')->withCount('entries')->where('type', $this->type);
+        return Term::with('parent')
+            ->withCount(['entries' => fn (Builder $query) => $query->withAnyStatus()->whereIn($query->qualifyColumn('status'), [EntryStatus::Publish, EntryStatus::Internal])])
+            ->whereType($this->type);
     }
 
     /**

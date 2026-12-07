@@ -5,6 +5,7 @@ namespace App\Concerns;
 use App\Actions\StoreFile;
 use App\Actions\StoreImageSizes;
 use App\Entries\File;
+use App\Terms\FileFolder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
@@ -33,11 +34,11 @@ trait ReceivesImageSizes
     public array $resizing = [];
 
     /**
-     * Add the uploaded file to the file library as the current user, leaving its image sizes to the browser first.
+     * Add the uploaded file to the file library as the current user, in the given folder, leaving its image sizes to the browser first.
      */
-    protected function storeUpload(StoreFile $storeFile, TemporaryUploadedFile $upload): File
+    protected function storeUpload(StoreFile $storeFile, TemporaryUploadedFile $upload, ?FileFolder $folder = null): File
     {
-        $file = $storeFile($upload, ['user_id' => Auth::id()], resizedInBrowser: true);
+        $file = $storeFile($upload, ['user_id' => Auth::id(), 'folder' => $folder], resizedInBrowser: true);
 
         if (in_array($file->mimeType(), File::BROWSER_RESIZABLE, true)) {
             $this->resizing[$upload->getClientOriginalName().'|'.$upload->getSize()] = $file->getKey();

@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\StoreFile;
+use App\Concerns\ManagesFolders;
 use App\Concerns\ReceivesImageSizes;
 use App\Entries\File;
 use App\Facades\EntryType;
@@ -10,8 +11,10 @@ use App\Listing\Listing;
 use App\Listing\Tab;
 use App\Listing\WithListing;
 use App\Schema\Component as SchemaComponent;
+use App\Schema\Select;
 use App\Schema\Text;
 use App\Schema\WithSchema;
+use App\Terms\FileFolder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -26,6 +29,7 @@ use Livewire\WithFileUploads;
 
 new class extends Component
 {
+    use ManagesFolders;
     use ReceivesImageSizes;
     use WithFileUploads;
     use WithListing;
@@ -81,7 +85,7 @@ new class extends Component
         $this->validate(['uploads.*' => File::uploadRules()], [], ['uploads.*' => __('file')]);
 
         foreach ($this->uploads as $upload) {
-            $this->storeUpload($storeFile, $upload);
+            $this->storeUpload($storeFile, $upload, $this->currentFolder);
         }
 
         $this->dispatch('toast', type: 'success', title: trans_choice(':count file uploaded.|:count files uploaded.', count($this->uploads)));
@@ -99,6 +103,7 @@ new class extends Component
         $values = $this->validateValues();
 
         $file->update(['name' => $values['name']]);
+        $file->moveTo($values['folder'] ? FileFolder::find($values['folder']) : null);
 
         if ($file->isImage()) {
             $file->setMeta('alt', $values['alt'], 'core');
@@ -151,13 +156,13 @@ new class extends Component
         $this->editing = $file?->getKey();
         $this->focus = $file?->focus() ?? File::CENTRE;
         unset($this->editedFile);
-        $this->fillValues($file ? ['name' => $file->name, 'alt' => $file->alt()] : []);
+        $this->fillValues($file ? ['name' => $file->name, 'alt' => $file->alt(), 'folder' => $file->folder()?->getKey()] : []);
     }
 
     #[Computed]
     public function editedFile(): ?File
     {
-        return $this->editing ? File::with(['meta', 'user', 'usages.entry'])->findOrFail($this->editing) : null;
+        return $this->editing ? File::with(['meta', 'user', 'usages.entry', 'folders'])->findOrFail($this->editing) : null;
     }
 
     /**
@@ -175,6 +180,10 @@ new class extends Component
                 ->description(__('Describes the image for people who cannot see it.'))
                 ->rules('string', 'max:255')
                 ->visible(fn (): bool => (bool) $this->editedFile?->isImage()),
+            Select::make('folder')
+                ->label(__('Folder'))
+                ->options(fn (): array => ['' => __('Uncategorized')] + FileFolder::choices())
+                ->placeholder(__('Uncategorized')),
         ];
     }
 
@@ -183,7 +192,7 @@ new class extends Component
      */
     protected function records(): Builder
     {
-        return File::with(['meta', 'user'])->withCount('usages');
+        return $this->inCurrentFolder(File::with(['meta', 'user'])->withCount('usages'));
     }
 
     /**
@@ -232,6 +241,11 @@ new class extends Component
                 ->label(__('Edit'))
                 ->icon('lucide-pencil')
                 ->handle(fn (Collection $files) => $this->editFile($files->first())),
+            Action::make('move')
+                ->label(__('Move'))
+                ->icon('lucide-folder-input')
+                ->bulk()
+                ->handle(fn (Collection $files) => $this->chooseFolderFor($files)),
             Action::make('view')
                 ->label(__('View'))
                 ->icon('lucide-external-link')
@@ -260,12 +274,16 @@ new class extends Component
 
     protected function configure(Listing $listing): void
     {
-        $listing->defaultSort('date', 'desc')->layouts(['grid', 'table']);
+        $listing->defaultSort('date', 'desc')->layouts(['grid', 'table'])->draggable();
     }
 
     public function render(): View
     {
-        return $this->view(['file' => $this->editedFile])->title($this->editing ? __('Edit File') : __('Files'));
+        return $this->view([
+            'file' => $this->editedFile,
+            'fileCount' => File::count(),
+            'unfiledCount' => File::inFolder(null)->count(),
+        ])->title($this->editing ? __('Edit File') : __('Files'));
     }
 };
 ?>
@@ -286,93 +304,52 @@ new class extends Component
 </x-slot:actions>
 
 <div class="flex flex-col gap-8">
-    <x-file.dropzone
-        model="uploads"
+    <div
         id="file-dropzone"
+        class="flex flex-col gap-2"
         x-data="{ open: {{ Js::from($adding) }} }"
         x-on:toggle-file-dropzone.window="open = ! open"
         x-show="open"
-        :x-cloak="! $adding"
-    />
-    <div @class(['grid items-start gap-8', 'lg:grid-cols-[minmax(0,2fr)_minmax(0,4fr)]' => $file])>
-        @if ($file)
-            <form wire:submit="save" wire:key="file-form-{{ $file->id }}" class="flex flex-col gap-6">
-                @if ($file->isImage() && $file->width() && $file->height())
-                    <x-file.focus-picker :$file wire:key="file-focus-{{ $file->id }}" />
-                @else
-                    <x-file.thumbnail :$file class="aspect-video h-auto w-full object-contain" />
-                @endif
-                <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-                    <dt class="text-muted-foreground">{{ __('File name') }}</dt>
-                    <dd class="truncate">{{ $file->fileName() }}</dd>
-                    <dt class="text-muted-foreground">{{ __('Type') }}</dt>
-                    <dd>{{ $file->mimeType() }}</dd>
-                    @if ($file->fileSize() !== null)
-                        <dt class="text-muted-foreground">{{ __('Size') }}</dt>
-                        <dd>{{ Number::fileSize($file->fileSize(), 1) }}</dd>
+        @if (! $adding) x-cloak @endif
+    >
+        <x-file.dropzone model="uploads" />
+        @if ($this->currentFolder)
+            <p class="text-muted-foreground flex items-center gap-1.5 text-sm">
+                <x-lucide-folder class="size-4" />
+                {{ __('Files are added to the :folder folder.', ['folder' => $this->currentFolder->name]) }}
+            </p>
+        @endif
+    </div>
+    <div class="grid items-start gap-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
+        <x-file.folders
+            :tree="$this->folderTree"
+            :current="$this->currentFolder"
+            :unfiled="$this->listsUnfiled()"
+            :$fileCount
+            :$unfiledCount
+        />
+        <div @class(['grid items-start gap-8', 'xl:grid-cols-[minmax(0,2fr)_minmax(0,4fr)]' => $file])>
+            @if ($file)
+                <form wire:submit="save" wire:key="file-form-{{ $file->id }}" class="flex flex-col gap-6">
+                    @if ($file->isImage() && $file->width() && $file->height())
+                        <x-file.focus-picker :$file wire:key="file-focus-{{ $file->id }}" />
+                    @else
+                        <x-file.thumbnail :$file class="aspect-video h-auto w-full object-contain" />
                     @endif
-                    @if ($file->width() && $file->height())
-                        <dt class="text-muted-foreground">{{ __('Dimensions') }}</dt>
-                        <dd>{{ $file->width() }} × {{ $file->height() }}</dd>
-                    @endif
-                    <dt class="text-muted-foreground">{{ __('Uploaded') }}</dt>
-                    <dd>
-                        {{ $file->date->toDateFormat() }}
-                        @if ($file->user)
-                            {{ __('by :name', ['name' => $file->user->name]) }}
-                        @endif
-                    </dd>
-                </dl>
-                <section class="flex flex-col gap-2" aria-labelledby="file-usages">
-                    <h3 id="file-usages" class="text-sm font-medium">{{ __('Used in') }}</h3>
-                    @forelse ($file->usages as $usage)
-                        @php($place = $usage->describe())
-                        <div class="flex min-w-0 flex-col text-sm" wire:key="file-usage-{{ $usage->id }}">
-                            <span class="flex items-center gap-2">
-                                @if ($place['url'])
-                                    <a href="{{ $place['url'] }}" wire:navigate class="truncate hover:underline">{{ $place['title'] }}</a>
-                                @else
-                                    <span class="truncate">{{ $place['title'] }}</span>
-                                @endif
-                                @if ($place['trashed'])
-                                    <x-ui.badge variant="outline" size="sm">{{ __('Trash') }}</x-ui.badge>
-                                @endif
-                            </span>
-                            <span class="text-muted-foreground truncate text-xs">{{ $place['context'] }}</span>
-                        </div>
-                    @empty
-                        <p class="text-muted-foreground text-sm">{{ __('This file is not used anywhere.') }}</p>
-                    @endforelse
-                </section>
-                <x-ui.field>
-                    <x-ui.field-label for="file-url">{{ __('File URL') }}</x-ui.field-label>
-                    <div class="flex gap-2" x-data="{ copied: false }">
-                        <x-ui.input
-                            id="file-url"
-                            :value="$file->url()"
-                            readonly
-                            class="flex-1"
-                            x-on:focus="$el.select()"
-                        />
-                        <x-ui.button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            :aria-label="__('Copy URL')"
-                            x-on:click="navigator.clipboard.writeText({{ Js::from($file->url()) }}).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"
-                        >
-                            <x-lucide-check x-show="copied" x-cloak />
-                            <x-lucide-copy x-show="! copied" />
+                    <x-file.details :$file />
+                    <x-schema :$schema :$values />
+                    <div class="flex gap-2">
+                        <x-ui.button type="submit">{{ __('Update') }}</x-ui.button>
+                        <x-ui.button type="button" variant="outline" wire:click="resetForm">
+                            {{ __('Cancel') }}
                         </x-ui.button>
                     </div>
-                </x-ui.field>
-                <x-schema :$schema :$values />
-                <div class="flex gap-2">
-                    <x-ui.button type="submit">{{ __('Update') }}</x-ui.button>
-                    <x-ui.button type="button" variant="outline" wire:click="resetForm">{{ __('Cancel') }}</x-ui.button>
-                </div>
-            </form>
-        @endif
-        <x-listing :$listing />
+                </form>
+            @endif
+            <x-listing :$listing />
+        </div>
     </div>
+
+    <x-file.folder-dialog :folder="$this->editedFolder" :parent="$folderParent" />
+    <x-file.move-dialog :$moving :target="$moveTarget" />
 </div>

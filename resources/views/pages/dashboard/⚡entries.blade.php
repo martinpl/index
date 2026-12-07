@@ -49,7 +49,7 @@ new class extends Component
      */
     protected function records(): Builder|Collection
     {
-        return Filter::apply(['entries.records', "entries.{$this->type}.records"], Entry::withAnyStatus()->with('user')->where('type', $this->type), $this->type);
+        return Filter::apply(['entries.records', "entries.{$this->type}.records"], Entry::withAnyStatus()->with('user')->whereType($this->type), $this->type);
     }
 
     /**

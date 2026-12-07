@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Entries\File;
 use App\Enums\EntryStatus;
+use App\Terms\FileFolder;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -59,6 +60,14 @@ class FileFactory extends Factory
             $file->setMeta('mime_type', 'application/pdf', 'core');
             $file->setMeta('metadata', ['filesize' => fake()->numberBetween(10_000, 2_000_000)], 'core');
         });
+    }
+
+    /**
+     * Put the file in the given folder.
+     */
+    public function in(FileFolder $folder): static
+    {
+        return $this->afterCreating(fn (File $file) => $file->moveTo($folder));
     }
 
     /**

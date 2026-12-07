@@ -17,6 +17,11 @@ class Select extends Field
     protected bool $searchable = false;
 
     /**
+     * The text shown while no option is chosen, or null for a generic one.
+     */
+    public ?string $placeholder = null;
+
+    /**
      * @param  array<string, string>|Closure(): array<string, string>  $options  Labels keyed by value.
      */
     public function options(array|Closure $options): static
@@ -32,6 +37,13 @@ class Select extends Field
     public function getOptions(): array
     {
         return value($this->options);
+    }
+
+    public function placeholder(string $placeholder): static
+    {
+        $this->placeholder = $placeholder;
+
+        return $this;
     }
 
     /**

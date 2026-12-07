@@ -613,7 +613,6 @@ new class extends Component
                     <x-ui.tabs-trigger value="link" class="flex-1">{{ __('Add link') }}</x-ui.tabs-trigger>
                 </x-ui.tabs-list>
 
-                {{-- TODO: we cannot override x-cloak --}}
                 <x-ui.tabs-content value="entries" class="flex flex-col gap-3">
                     <x-ui.input
                         type="search"
@@ -630,10 +629,7 @@ new class extends Component
                             >
                                 <x-ui.checkbox native wire:model="selectedEntries" :value="(string) $result->id" />
                                 <span class="min-w-0 flex-1 truncate">{{ $result->name }}</span>
-                                <x-ui.badge
-                                    variant="secondary"
-                                    class="shrink-0"
-                                >
+                                <x-ui.badge variant="secondary" class="shrink-0">
                                     {{ __(\App\Facades\EntryType::get($result->type)['name']) }}</x-ui.badge>
                             </label>
                         @empty

@@ -49,7 +49,7 @@ test('adds an entry in the chosen layout', function () {
 
     pageEditor()->set('name', 'About')->set('metaboxes.layout.layout', $landing->slug)->call('save')->assertHasNoErrors();
 
-    expect(Entry::withAnyStatus()->where('type', 'page')->sole()->getMeta('layout'))->toBe($landing->slug);
+    expect(Entry::withAnyStatus()->whereType('page')->sole()->getMeta('layout'))->toBe($landing->slug);
 });
 
 test('rejects a layout that is not among the layouts of the site', function () {

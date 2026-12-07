@@ -6,6 +6,7 @@ use App\Enums\EntryStatus;
 use App\Models\Entry;
 use App\Models\Setting;
 use App\Models\User;
+use App\Terms\FileFolder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Js;
@@ -96,7 +97,7 @@ test('edits the name and alternative text of an image', function () {
     filesPage()
         ->call('runAction', 'edit', $file->id)
         ->assertSet('editing', $file->id)
-        ->assertSet('values', ['name' => 'IMG_0001', 'alt' => null])
+        ->assertSet('values', ['name' => 'IMG_0001', 'alt' => null, 'folder' => null])
         ->assertSee($file->url())
         ->set('values.name', '')
         ->call('save')
@@ -146,7 +147,7 @@ test('edits only the name of files other than images', function () {
 
     filesPage()
         ->call('runAction', 'edit', $file->id)
-        ->assertSet('values', ['name' => $file->name])
+        ->assertSet('values', ['name' => $file->name, 'folder' => null])
         ->set('values.alt', 'Ignored')
         ->set('values.name', 'Price list')
         ->call('save')
@@ -214,4 +215,197 @@ test('warns that a used file disappears from where it is used when it is deleted
     Setting::set('site_logo', $file->id, 'core');
 
     filesPage()->assertSee('This file is used in 1 place, where it will disappear. Are you sure you want to permanently delete it?');
+});
+
+test('lists the files directly in the chosen folder, or in no folder, with the number of files of each', function () {
+    $photos = FileFolder::factory()->create(['name' => 'Photos']);
+    $beach = FileFolder::factory()->in($photos)->create(['name' => 'Beach']);
+    File::factory()->in($photos)->create(['name' => 'Portrait']);
+    File::factory()->in($beach)->create(['name' => 'Waves']);
+    File::factory()->create(['name' => 'Price list']);
+
+    filesPage()
+        ->assertSeeInOrder(['All files', '3', 'Uncategorized', '1', 'Photos', '1', 'Beach', '1'])
+        ->assertSee(['Portrait', 'Waves', 'Price list'])
+        ->set('folder', (string) $photos->id)
+        ->assertSee('Portrait')
+        ->assertDontSee(['Waves', 'Price list'])
+        ->set('folder', 'none')
+        ->assertSee('Price list')
+        ->assertDontSee(['Portrait', 'Waves']);
+});
+
+test('escapes the names of the folders', function () {
+    FileFolder::factory()->create(['name' => '<script>alert(1)</script>']);
+
+    filesPage()
+        ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+        ->assertDontSee('<script>alert(1)</script>', false);
+});
+
+test('uploads the files to the folder being listed', function () {
+    Storage::fake('public');
+    $photos = FileFolder::factory()->create(['name' => 'Photos']);
+
+    filesPage()
+        ->set('folder', (string) $photos->id)
+        ->assertSee('Files are added to the Photos folder.')
+        ->set('uploads', [UploadedFile::fake()->image('beach.jpg')])
+        ->assertHasNoErrors();
+
+    expect(File::sole()->folder()->is($photos))->toBeTrue();
+});
+
+test('adds a folder in the folder being listed', function () {
+    $photos = FileFolder::factory()->create();
+
+    filesPage()
+        ->set('folder', (string) $photos->id)
+        ->call('addFolder')
+        ->assertSet('folderName', '')
+        ->assertSet('folderParent', $photos->id)
+        ->assertDispatched('open-dialog-folder-form')
+        ->assertSeeHtmlInOrder(['data-value=""', 'None', 'data-value="'.$photos->id.'"', $photos->name])
+        ->call('saveFolder')
+        ->assertHasErrors(['folderName' => 'The name field is required.'])
+        ->set('folderName', 'Beach')
+        ->call('saveFolder')
+        ->assertHasNoErrors()
+        ->assertDispatched('close-dialog-folder-form')
+        ->assertDispatched('toast', title: 'Folder added.')
+        ->assertSee('Beach');
+
+    assertDatabaseHas('terms', ['type' => FileFolder::$type, 'name' => 'Beach', 'parent_id' => $photos->id]);
+});
+
+test('renames a folder and moves it into another one, but not into itself or a folder in it', function () {
+    $photos = FileFolder::factory()->create(['name' => 'Photos']);
+    $beach = FileFolder::factory()->in($photos)->create(['name' => 'Beach']);
+    $archive = FileFolder::factory()->create(['name' => 'Archive']);
+
+    filesPage()
+        ->call('editFolder', $photos->id)
+        ->assertSet('folderName', 'Photos')
+        ->assertSet('folderParent', null)
+        ->set('folderParent', (string) $beach->id)
+        ->call('saveFolder')
+        ->assertHasErrors(['folderParent' => 'The selected parent folder is invalid.'])
+        ->set('folderParent', (string) $photos->id)
+        ->call('saveFolder')
+        ->assertHasErrors(['folderParent'])
+        ->set('folderName', 'Old photos')
+        ->set('folderParent', (string) $archive->id)
+        ->call('saveFolder')
+        ->assertHasNoErrors()
+        ->assertDispatched('toast', title: 'Folder updated.');
+
+    assertDatabaseHas('terms', ['id' => $photos->id, 'name' => 'Old photos', 'parent_id' => $archive->id]);
+});
+
+test('takes a folder out of the folder it is in', function () {
+    $photos = FileFolder::factory()->create();
+    $beach = FileFolder::factory()->in($photos)->create(['name' => 'Beach']);
+
+    filesPage()
+        ->call('editFolder', $beach->id)
+        ->assertSet('folderParent', $photos->id)
+        ->set('folderParent', '')
+        ->call('saveFolder')
+        ->assertHasNoErrors();
+
+    assertDatabaseHas('terms', ['id' => $beach->id, 'parent_id' => null]);
+});
+
+test('deletes a folder, listing the folder it was in when it was listed', function () {
+    $photos = FileFolder::factory()->create();
+    $beach = FileFolder::factory()->in($photos)->create();
+
+    filesPage()
+        ->set('folder', (string) $beach->id)
+        ->call('deleteFolder', $beach->id)
+        ->assertDispatched('toast', title: 'Folder deleted.')
+        ->assertSet('folder', (string) $photos->id);
+
+    assertModelMissing($beach);
+});
+
+test('moves the selected files to the chosen folder', function () {
+    $photos = FileFolder::factory()->create();
+    $archive = FileFolder::factory()->create();
+    [$first, $second] = File::factory(2)->in($photos)->create();
+    $kept = File::factory()->in($photos)->create();
+
+    filesPage()
+        ->set('folder', (string) $photos->id)
+        ->set('selected', [(string) $first->id, (string) $second->id])
+        ->call('runAction', 'move')
+        ->assertSet('moving', [$first->id, $second->id])
+        ->assertSet('moveTarget', $photos->id)
+        ->assertDispatched('open-dialog-move-files')
+        ->assertSeeHtmlInOrder(['data-value=""', 'Uncategorized', 'data-value="'.$archive->id.'"', $archive->name])
+        ->set('moveTarget', '999')
+        ->call('moveFiles')
+        ->assertHasErrors(['moveTarget' => 'The selected folder is invalid.'])
+        ->set('moveTarget', (string) $archive->id)
+        ->call('moveFiles')
+        ->assertHasNoErrors()
+        ->assertDispatched('close-dialog-move-files')
+        ->assertDispatched('toast', title: '2 files moved.')
+        ->assertDontSee([$first->name, $second->name]);
+
+    expect(File::inFolder($archive)->orderBy('id')->pluck('id')->all())->toBe([$first->id, $second->id])
+        ->and($kept->folder()->is($photos))->toBeTrue();
+});
+
+test('moves the edited file to the chosen folder', function () {
+    $photos = FileFolder::factory()->create();
+    $file = File::factory()->create();
+
+    filesPage()
+        ->call('runAction', 'edit', $file->id)
+        ->set('values.folder', (string) $photos->id)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($file->folder()->is($photos))->toBeTrue();
+
+    filesPage()
+        ->call('runAction', 'edit', $file->id)
+        ->assertSet('values.folder', (string) $photos->id)
+        ->set('values.folder', '')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($file->fresh()->folder())->toBeNull();
+});
+
+test('moves the files dropped on a folder, or out of their folder when dropped on no folder', function () {
+    $photos = FileFolder::factory()->create();
+    [$first, $second] = File::factory(2)->create();
+
+    filesPage()
+        ->set('selected', [(string) $first->id, (string) $second->id])
+        ->call('dropFiles', $photos->id, [(string) $first->id, (string) $second->id])
+        ->assertHasNoErrors()
+        ->assertSet('selected', [])
+        ->assertDispatched('toast', title: '2 files moved.');
+
+    expect(File::inFolder($photos)->orderBy('id')->pluck('id')->all())->toBe([$first->id, $second->id]);
+
+    filesPage()
+        ->call('dropFiles', null, [(string) $first->id])
+        ->assertDispatched('toast', title: '1 file moved.');
+
+    expect(File::inFolder(null)->pluck('id')->all())->toBe([$first->id]);
+});
+
+test('tells that the folder files are dropped on no longer exists', function () {
+    $file = File::factory()->create();
+
+    filesPage()
+        ->call('dropFiles', 999, [(string) $file->id])
+        ->assertDispatched('toast', type: 'error', title: 'The folder no longer exists.')
+        ->assertSet('moving', []);
+
+    expect($file->folder())->toBeNull();
 });

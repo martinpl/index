@@ -26,7 +26,7 @@ trait HasSlug
     public function uniqueSlug(string $slug): string
     {
         $taken = $this->newQueryWithoutScopes()
-            ->where('type', $this->type)
+            ->whereType($this->type)
             ->when($this->exists, fn (Builder $query) => $query->whereKeyNot($this->getKey()))
             ->where(fn (Builder $query) => $query->where('slug', $slug)->orWhereLike('slug', "$slug-%"))
             ->pluck('slug');

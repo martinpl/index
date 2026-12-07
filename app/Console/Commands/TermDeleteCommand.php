@@ -16,7 +16,7 @@ class TermDeleteCommand extends Command
     public function handle(): int
     {
         $termId = $this->argument('term');
-        $term = Term::where('type', $this->argument('type'))->find($termId);
+        $term = Term::whereType($this->argument('type'))->find($termId);
         if (! $term) {
             $this->error("Term [$termId] does not exist.");
 

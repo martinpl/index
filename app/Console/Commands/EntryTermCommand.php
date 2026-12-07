@@ -59,7 +59,7 @@ class EntryTermCommand extends Command
 
     private function list(Entry $entry, string $type): int
     {
-        $terms = $entry->terms()->where('type', $type)->orderBy('name')->get();
+        $terms = $entry->terms()->whereType($type)->orderBy('name')->get();
         if ($terms->isEmpty()) {
             $this->info('No terms found.');
 
@@ -122,7 +122,7 @@ class EntryTermCommand extends Command
             return null;
         }
 
-        $terms = Term::where('type', $type)->whereIn('slug', $slugs)->get();
+        $terms = Term::whereType($type)->whereIn('slug', $slugs)->get();
         $missingSlugs = array_diff($slugs, $terms->pluck('slug')->all());
         foreach ($missingSlugs as $slug) {
             $this->error("Term [$slug] does not exist.");

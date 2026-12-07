@@ -55,7 +55,7 @@ test('adds an entry with blocks and goes on to edit it', function () {
         ->call('save')
         ->assertHasNoErrors();
 
-    $entry = Entry::withAnyStatus()->where('type', 'page')->sole();
+    $entry = Entry::withAnyStatus()->whereType('page')->sole();
 
     $editor->assertRedirect(route('dashboard.entries.edit', ['page', $entry]));
 
@@ -249,7 +249,7 @@ test('plugins add validation rules to the entries of every type, and then of a s
     entryEditor()->set('name', 'About us')->call('save')->assertHasErrors(['name' => 'starts_with']);
     entryEditor()->set('name', 'Our team')->call('save')->assertHasNoErrors();
 
-    expect(Entry::withAnyStatus()->where('type', 'page')->pluck('name')->all())->toBe(['Our team']);
+    expect(Entry::withAnyStatus()->whereType('page')->pluck('name')->all())->toBe(['Our team']);
 });
 
 test('does not start a new entry for users who may not edit the entries', function () {
@@ -299,7 +299,7 @@ test('rejects a thumbnail that is not an image and an excerpt that is too long',
             'metaboxes.excerpt.excerpt' => 'The excerpt field must not be greater than 1000 characters.',
         ]);
 
-    expect(Entry::withAnyStatus()->where('type', 'page')->exists())->toBeFalse();
+    expect(Entry::withAnyStatus()->whereType('page')->exists())->toBeFalse();
 });
 
 test('shows the thumbnail and excerpt metaboxes only in the editors of entries served on the site', function () {

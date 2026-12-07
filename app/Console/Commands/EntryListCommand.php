@@ -17,7 +17,7 @@ class EntryListCommand extends Command
     {
         $entries = Entry::withAnyStatus()
             ->where('status', $this->option('status'))
-            ->when($this->option('type'), fn ($query, string $type) => $query->where('type', $type))
+            ->when($this->option('type'), fn ($query, string $type) => $query->whereType($type))
             ->orderBy('id')
             ->get();
 

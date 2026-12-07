@@ -53,6 +53,8 @@ class Listing
      */
     protected array $reorderThenBy = [];
 
+    protected bool $draggable = false;
+
     protected int $perPage = 20;
 
     /**
@@ -198,6 +200,23 @@ class Listing
     {
         return $this->reorderColumn !== null && $state['sort'] === $this->reorderColumn && $state['direction'] === 'asc'
             && $this->newData([], $state['tab'] ?? null) instanceof Builder;
+    }
+
+    /**
+     * Allow dragging the records onto the drop targets of the page, which receive the key of the dragged record, or the keys of
+     * the selected records when it is selected, like files dragged into folders. Records the table lets reorder are dragged
+     * into a new order instead.
+     */
+    public function draggable(bool $draggable = true): static
+    {
+        $this->draggable = $draggable;
+
+        return $this;
+    }
+
+    public function isDraggable(): bool
+    {
+        return $this->draggable;
     }
 
     public function isSortableBy(string $name): bool

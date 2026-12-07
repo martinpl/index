@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Entries\File;
 use App\Models\Site;
+use App\Terms\FileFolder;
 use DomainException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
@@ -18,7 +19,7 @@ class StoreFile
      * Add the uploaded file to the file library of the current site, stored by month under a URL-friendly version of its name,
      * resizing images to the registered image sizes in the background, and storing SVG images without what could run scripts.
      *
-     * @param  array{name?: string, alt?: string|null, user_id?: int|null, parent_id?: int|null, owner?: string}  $attributes
+     * @param  array{name?: string, alt?: string|null, folder?: FileFolder|null, user_id?: int|null, parent_id?: int|null, owner?: string}  $attributes
      * @param  bool  $resizedInBrowser  Whether the browser resizes the image while it uploads, so it is resized in the background
      *                                  only later, to the sizes the browser does not send by then.
      *
@@ -54,11 +55,15 @@ class StoreFile
 
         throw_unless($path, DomainException::class, "The file [$originalName] could not be stored.");
 
-        $file = File::create(['name' => $originalName, 'owner' => 'core', ...Arr::except($attributes, 'alt'), 'content' => $path]);
+        $file = File::create(['name' => $originalName, 'owner' => 'core', ...Arr::except($attributes, ['alt', 'folder']), 'content' => $path]);
 
         $file->setMeta('mime_type', $mimeType, 'core');
         $file->setMeta('metadata', array_filter(['filesize' => $fileSize, 'width' => $width, 'height' => $height], filled(...)), 'core');
         $file->setMeta('alt', $attributes['alt'] ?? null, 'core');
+
+        if ($attributes['folder'] ?? null) {
+            $file->moveTo($attributes['folder']);
+        }
 
         $file->generateMissingSizes($resizedInBrowser && in_array($mimeType, File::BROWSER_RESIZABLE, true) ? now()->addMinutes(2) : null);
 

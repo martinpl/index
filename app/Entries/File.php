@@ -8,11 +8,13 @@ use App\Facades\ImageSizes;
 use App\Jobs\GenerateImageSizes;
 use App\Models\Entry;
 use App\Models\FileUsage;
+use App\Terms\FileFolder;
 use Database\Factories\FileFactory;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
@@ -26,6 +28,7 @@ use Illuminate\Support\HtmlString;
  * @property string|null $content
  *
  * @method static Builder<static> ofType(string $type)
+ * @method static Builder<static> inFolder(FileFolder|int|null $folder)
  */
 #[UseFactory(FileFactory::class)]
 class File extends Entry
@@ -113,6 +116,38 @@ class File extends Entry
     public function usages(): HasMany
     {
         return $this->hasMany(FileUsage::class, 'file_id');
+    }
+
+    /**
+     * The folders the file is in, which is one at most.
+     *
+     * @return BelongsToMany<FileFolder, $this>
+     */
+    public function folders(): BelongsToMany
+    {
+        return $this->termsOf(FileFolder::class);
+    }
+
+    /**
+     * The folder the file is in, or null when it is in none.
+     */
+    public function folder(): ?FileFolder
+    {
+        return $this->folders->first();
+    }
+
+    /**
+     * Move the file into the given folder, or out of any folder when none is given.
+     */
+    public function moveTo(?FileFolder $folder): void
+    {
+        $this->folders()->detach($this->folders()->pluck($this->folders()->getRelated()->getQualifiedKeyName()));
+
+        if ($folder) {
+            $this->folders()->attach($folder);
+        }
+
+        $this->unsetRelation('folders');
     }
 
     /**
@@ -543,6 +578,23 @@ class File extends Entry
             Storage::disk(self::DISK)->delete($path);
             Storage::disk(self::DISK)->deleteDirectory($sizesDirectory);
         }
+    }
+
+    /**
+     * Scope to the files directly in the given folder, or to the files in no folder when none is given.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function inFolder(Builder $query, FileFolder|int|null $folder): void
+    {
+        if ($folder === null) {
+            $query->doesntHave('folders');
+
+            return;
+        }
+
+        $query->whereHas('folders', fn (Builder $query) => $query->whereKey($folder instanceof FileFolder ? $folder->getKey() : $folder));
     }
 
     /**

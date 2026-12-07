@@ -1,5 +1,6 @@
 <?php
 
+use App\Facades\Metabox;
 use App\Facades\TermType;
 use App\Models\Entry;
 use App\Models\Term;
@@ -32,6 +33,7 @@ test('registers a term type from a class', function () {
         'entry_types' => ['post'],
         'hierarchical' => false,
         'can' => 'entries.manage',
+        'ui' => true,
         'model' => Genre::class,
         'owner' => 'core',
     ]);
@@ -70,4 +72,12 @@ test('keeps meta and entries working for term type classes', function () {
     assertDatabaseHas('term_meta', ['term_id' => $genre->id, 'key' => 'color']);
     assertDatabaseHas('entry_term', ['entry_id' => $entry->id, 'term_id' => $genre->id]);
     expect(Entry::withAnyStatus()->find($entry->id)->terms()->first())->toBeInstanceOf(Genre::class);
+});
+
+test('adds a metabox for choosing the terms in the editor, unless the term type hides its UI', function () {
+    TermType::register('genre', ['entry_types' => ['post']], 'core');
+    TermType::register('shelf', ['entry_types' => ['post'], 'ui' => false], 'core');
+
+    expect(Metabox::get('terms.genre'))->not->toBeNull()
+        ->and(Metabox::get('terms.shelf'))->toBeNull();
 });

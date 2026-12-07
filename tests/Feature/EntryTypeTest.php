@@ -49,6 +49,11 @@ test('rejects a duplicate key naming its owner', function () {
         ->toThrow(DomainException::class, 'Entry type [product] is already registered by [plugins/shop].');
 });
 
+test('rejects a key that is not lowercase words joined by dashes', function (string $key) {
+    expect(fn () => EntryType::register($key, [], 'core'))
+        ->toThrow(DomainException::class, "Entry type [$key] must be lowercase words of letters and digits joined by dashes, like [file-folder].");
+})->with(['blog_post', 'BlogPost', '2nd-post', 'blog--post', 'post-', '']);
+
 test('uses the key from the class type', function () {
     EntryType::register(ShopEvent::class, [], 'core');
     $event = ShopEvent::create(['slug' => 'fair', 'name' => 'Fair', 'status' => 'publish', 'owner' => 'core']);

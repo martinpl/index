@@ -18,6 +18,7 @@ use App\Facades\EntryType as EntryTypeFacade;
 use App\Facades\ImageSizes as ImageSizesFacade;
 use App\Facades\Metabox as MetaboxFacade;
 use App\Facades\Settings as SettingsFacade;
+use App\Facades\TermType as TermTypeFacade;
 use App\Foundation\Action;
 use App\Foundation\AdminBar;
 use App\Foundation\Assets;
@@ -46,6 +47,7 @@ use App\Schema\Textarea;
 use App\Settings\General;
 use App\Support\Scheduler;
 use App\Support\SettingCache;
+use App\Terms\FileFolder;
 use Carbon\CarbonImmutable;
 use Cn\TailwindMerge;
 use Illuminate\Console\Application as Artisan;
@@ -125,6 +127,8 @@ class AppServiceProvider extends ServiceProvider
         EntryTypeFacade::register(Section::class, [], 'core');
         EntryTypeFacade::register(Layout::class, [], 'core');
         EntryTypeFacade::register(Menu::class, [], 'core');
+
+        TermTypeFacade::register(FileFolder::class, [], 'core');
 
         $this->registerEntryMetaboxes();
 

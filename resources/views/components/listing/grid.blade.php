@@ -15,10 +15,16 @@
         <div
             wire:key="listing-card-{{ $key }}"
             @class([
-                'group bg-card relative flex flex-col gap-2 rounded-xl border p-2 shadow-xs',
+                'group bg-card relative flex flex-col gap-2 rounded-xl border p-2 shadow-xs data-dragging:opacity-50',
                 'ring-primary ring-2' => $isSelected,
             ])
             @if ($isSelected) data-state="selected" @endif
+            @if ($state['isDraggable'])
+                draggable="true"
+                x-data="listingDrag({{ Js::from((string) $key) }}, {{ Js::from(__(':count selected')) }})"
+                x-on:dragstart="start"
+                x-on:dragend="end"
+            @endif
         >
             <div class="bg-muted aspect-4/3 overflow-hidden rounded-lg *:size-full *:rounded-none">
                 {{ $primaryColumn?->getImage($record) }}

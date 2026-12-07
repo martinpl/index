@@ -66,10 +66,14 @@
         @forelse ($records as $key => $record)
             @php($rowActions = array_filter($actions, fn (Action $action): bool => $action->isVisibleFor($record)))
             <x-ui.table-row
-                class="group"
+                class="group data-dragging:opacity-50"
                 wire:key="listing-row-{{ $key }}"
                 :data-state="in_array((string) $key, $state['selected'], true) ? 'selected' : null"
                 :wire:sort:item="$state['isReorderable'] ? $key : null"
+                :draggable="$state['isDraggable'] ? 'true' : null"
+                :x-data="$state['isDraggable'] ? 'listingDrag('.Js::from((string) $key).', '.Js::from(__(':count selected')).')' : null"
+                :x-on:dragstart="$state['isDraggable'] ? 'start' : null"
+                :x-on:dragend="$state['isDraggable'] ? 'end' : null"
             >
                 @if ($state['reorderColumn'])
                     <x-ui.table-cell class="ps-3 pe-0">

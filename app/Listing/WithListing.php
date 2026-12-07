@@ -112,6 +112,7 @@ trait WithListing
         }
 
         $state = $this->getListing()->resolveState($this->getListingState());
+        $isReorderable = $state['layout'] === 'table' && $this->getListing()->isReorderable($state);
 
         $view->with('listing', [
             'records' => $records,
@@ -125,7 +126,8 @@ trait WithListing
                 'perPageOptions' => $this->getListing()->getPerPageOptions(),
                 'layouts' => $this->getListing()->getLayouts(),
                 'reorderColumn' => $this->getListing()->getReorderColumn(),
-                'isReorderable' => $state['layout'] === 'table' && $this->getListing()->isReorderable($state),
+                'isReorderable' => $isReorderable,
+                'isDraggable' => $this->getListing()->isDraggable() && ! $isReorderable,
                 'hiddenColumns' => $this->hiddenColumns,
                 'selected' => $this->selected,
             ],

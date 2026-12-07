@@ -103,7 +103,9 @@ new class extends Component
 ?>
 
 <x-slot:actions>
-    <x-package-installer.button for="plugin-installer" :open="$adding">{{ __('Add Plugin') }}</x-package-installer.button>
+    <x-package-installer.button for="plugin-installer" :open="$adding">
+        {{ __('Add Plugin') }}
+    </x-package-installer.button>
 </x-slot:actions>
 
 <div class="flex flex-col gap-8">

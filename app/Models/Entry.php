@@ -26,6 +26,7 @@ use Illuminate\Support\HtmlString;
  * @property BlockCollection $content
  *
  * @method static Builder<static> withAnyStatus()
+ * @method static Builder<static> whereType(string $type)
  */
 #[Fillable(['type', 'status', 'slug', 'name', 'content', 'user_id', 'parent_id', 'order', 'owner'])]
 class Entry extends Model
@@ -91,7 +92,7 @@ class Entry extends Model
 
         if (static::class !== self::class) {
             static::addGlobalScope('type', function (Builder $query): void {
-                $query->where($query->qualifyColumn('type'), static::$type);
+                $query->whereType(static::$type);
             });
         }
     }
@@ -159,7 +160,20 @@ class Entry extends Model
      */
     public function terms(): BelongsToMany
     {
-        return $this->belongsToMany(Term::class, $this->siteTable('entry_term'));
+        return $this->termsOf(Term::class);
+    }
+
+    /**
+     * The terms of the given term type class of this entry, like the folder of a file.
+     *
+     * @template TTerm of Term
+     *
+     * @param  class-string<TTerm>  $class
+     * @return BelongsToMany<TTerm, $this>
+     */
+    protected function termsOf(string $class): BelongsToMany
+    {
+        return $this->belongsToMany($class, $this->siteTable('entry_term'));
     }
 
     /**
@@ -296,5 +310,16 @@ class Entry extends Model
     protected function withAnyStatus(Builder $query): void
     {
         $query->withoutGlobalScope('published');
+    }
+
+    /**
+     * Scope to the entries of the given entry type.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function whereType(Builder $query, string $type): void
+    {
+        $query->where($query->qualifyColumn('type'), $type);
     }
 }

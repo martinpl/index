@@ -57,7 +57,7 @@ new class extends Component
         abort_unless(Gate::allows(EntryType::get($type)['can']), 403);
 
         $this->type = $type;
-        $this->record = $entry ? Entry::withAnyStatus()->where('type', $type)->findOrFail($entry) : null;
+        $this->record = $entry ? Entry::withAnyStatus()->whereType($type)->findOrFail($entry) : null;
 
         $filled = $this->record ?? Filter::apply(['entry.new', "entry.$type.new"], new ($this->model()), request()->query());
 
@@ -158,7 +158,7 @@ new class extends Component
     protected function fillTerms(): void
     {
         $this->terms = $this->termTypes()
-            ->map(fn (array $termType): array => $this->record?->terms()->where('type', $termType['key'])->pluck('id')->map(fn (int $id): string => (string) $id)->all() ?? [])
+            ->map(fn (array $termType): array => $this->record?->terms()->whereType($termType['key'])->pluck('id')->map(fn (int $id): string => (string) $id)->all() ?? [])
             ->all();
     }
 

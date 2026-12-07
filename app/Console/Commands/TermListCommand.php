@@ -13,7 +13,7 @@ class TermListCommand extends Command
 {
     public function handle(): int
     {
-        $terms = Term::where('type', $this->argument('type'))
+        $terms = Term::whereType($this->argument('type'))
             ->withCount('entries')
             ->orderBy('name')
             ->get();

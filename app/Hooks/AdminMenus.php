@@ -256,7 +256,7 @@ class AdminMenus
                 ]);
             }
 
-            foreach (TermType::list()->filter(fn (array $termType): bool => in_array($entryType['key'], $termType['entry_types'])) as $termType) {
+            foreach (TermType::list()->filter(fn (array $termType): bool => $termType['ui'] && in_array($entryType['key'], $termType['entry_types'])) as $termType) {
                 $menu->add("entries.{$entryType['key']}.{$termType['key']}", [
                     'title' => __(Str::plural($termType['name'])),
                     'url' => route('dashboard.terms', $termType['key']),

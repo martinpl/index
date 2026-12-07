@@ -6,6 +6,7 @@ use App\Enums\EntryStatus;
 use App\Models\Entry;
 use App\Models\Setting;
 use App\Models\User;
+use App\Terms\FileFolder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -52,6 +53,27 @@ test('uploads a file of the type to the library and chooses it', function () {
     $picker->assertSet('value', File::sole()->id)
         ->assertSet('upload', null)
         ->assertSet('resizing', ['beach.jpg|'.$image->getSize() => File::sole()->id]);
+});
+
+test('offers the files of the chosen folder, uploading files to it', function () {
+    Storage::fake('public');
+    $photos = FileFolder::factory()->create(['name' => 'Photos']);
+    File::factory()->in($photos)->create(['name' => 'Portrait']);
+    File::factory()->create(['name' => 'Landscape']);
+
+    Livewire::test('file-picker')
+        ->assertSee(['Portrait', 'Landscape'])
+        ->set('folder', (string) $photos->id)
+        ->assertSee('Portrait')
+        ->assertDontSee('Landscape')
+        ->set('folder', 'none')
+        ->assertSee('Landscape')
+        ->assertDontSee('Portrait')
+        ->set('folder', (string) $photos->id)
+        ->set('upload', UploadedFile::fake()->image('beach.jpg'))
+        ->assertHasNoErrors();
+
+    expect(File::firstWhere('name', 'beach')->folder()->is($photos))->toBeTrue();
 });
 
 test('only users who manage files can upload to the library', function () {

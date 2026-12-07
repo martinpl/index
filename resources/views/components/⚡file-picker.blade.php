@@ -3,6 +3,7 @@
 use App\Actions\StoreFile;
 use App\Concerns\ReceivesImageSizes;
 use App\Entries\File;
+use App\Terms\FileFolder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -37,6 +38,12 @@ new class extends Component
     public string $search = '';
 
     /**
+     * Only offer the files of this folder, given by its ID, or the files in no folder for `none`, or every file when empty.
+     * Uploads are added to the folder.
+     */
+    public string $folder = '';
+
+    /**
      * The number of files shown in the library, growing as more are loaded.
      */
     public int $limit = 24;
@@ -59,6 +66,8 @@ new class extends Component
     {
         return $this->query()
             ->when($this->search !== '', fn (Builder $query) => $query->whereLike('name', '%'.trim($this->search).'%'))
+            ->when($this->folder === 'none', fn (Builder $query) => $query->inFolder(null))
+            ->when(is_numeric($this->folder), fn (Builder $query) => $query->inFolder((int) $this->folder))
             ->latest('date')
             ->latest('id')
             ->limit($this->limit + 1)
@@ -66,6 +75,11 @@ new class extends Component
     }
 
     public function updatedSearch(): void
+    {
+        $this->limit = 24;
+    }
+
+    public function updatedFolder(): void
     {
         $this->limit = 24;
     }
@@ -100,7 +114,9 @@ new class extends Component
             }
         }]], [], ['upload' => __('file')]);
 
-        $this->select($this->storeUpload($storeFile, $this->upload)->getKey());
+        $folder = is_numeric($this->folder) ? FileFolder::find($this->folder) : null;
+
+        $this->select($this->storeUpload($storeFile, $this->upload, $folder)->getKey());
 
         $this->upload = null;
     }
@@ -171,17 +187,30 @@ new class extends Component
                 <x-file.dropzone model="upload" :multiple="false" />
             @endcan
 
-            <x-ui.input
-                type="search"
-                size="sm"
-                :placeholder="__('Search')"
-                :aria-label="__('Search')"
-                wire:model.live.debounce.300ms="search"
-            >
-                <x-slot:leading>
-                    <x-lucide-search class="size-4" />
-                </x-slot:leading>
-            </x-ui.input>
+            <div class="flex flex-col gap-2 sm:flex-row">
+                <x-ui.input
+                    type="search"
+                    size="sm"
+                    class="flex-1"
+                    :placeholder="__('Search')"
+                    :aria-label="__('Search')"
+                    wire:model.live.debounce.300ms="search"
+                >
+                    <x-slot:leading>
+                        <x-lucide-search class="size-4" />
+                    </x-slot:leading>
+                </x-ui.input>
+                @php($folders = FileFolder::choices())
+                @if ($folders)
+                    <x-ui.select
+                        class="sm:w-52"
+                        :options="['' => __('All folders'), 'none' => __('Uncategorized')] + $folders"
+                        :value="$folder"
+                        :placeholder="__('All folders')"
+                        wire:model.live="folder"
+                    />
+                @endif
+            </div>
 
             @if ($this->library->isEmpty())
                 <x-ui.empty>

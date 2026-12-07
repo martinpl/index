@@ -7,14 +7,14 @@
             :id="$field->id($path)"
             :options="collect($field->getOptions())->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])"
             :value="$value ?? ''"
-            :placeholder="__('Select an option')"
+            :placeholder="$field->placeholder ?? __('Select an option')"
             width="w-full"
             wire:model="{{ $path }}"
         />
     @else
         <x-ui.select :id="$field->id($path)" :value="$value ?? ''" wire:model="{{ $path }}">
             <x-ui.select-trigger class="w-full" :aria-label="$field->getLabel()">
-                <x-ui.select-value :placeholder="__('Select an option')" />
+                <x-ui.select-value :placeholder="$field->placeholder ?? __('Select an option')" />
             </x-ui.select-trigger>
             <x-ui.select-content>
                 @foreach ($field->getOptions() as $optionValue => $optionLabel)

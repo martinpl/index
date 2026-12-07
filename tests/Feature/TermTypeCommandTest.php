@@ -10,6 +10,7 @@ test('lists registered term types', function () {
 
     artisan('term-type:list')
         ->expectsTable(['key', 'name', 'entry types', 'owner'], [
+            ['file-folder', 'Folder', 'file', 'core'],
             ['genre', 'Genre', 'post, page', 'core'],
             ['mood', 'Mood', '', 'core'],
         ])

@@ -1,9 +1,12 @@
 <?php
 
+use App\Entries\File;
+use App\Enums\EntryStatus;
 use App\Facades\TermType;
 use App\Models\Entry;
 use App\Models\Term;
 use App\Models\User;
+use App\Terms\FileFolder;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -32,6 +35,13 @@ test('requires the ability of the term type', function () {
     get(route('dashboard.terms', 'missing'))->assertNotFound();
 });
 
+test('has no page or menu item for a term type hiding its UI, like file folders', function () {
+    actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage', 'entries.file.manage']));
+
+    get(route('dashboard.terms', FileFolder::$type))->assertNotFound();
+    get(route('dashboard.home'))->assertDontSee(route('dashboard.terms', FileFolder::$type));
+});
+
 test('lists the terms of the type with their entry count', function () {
     $term = Term::factory()->create(['name' => 'News', 'slug' => 'news']);
     $term->entries()->attach(Entry::factory(2)->create(['type' => 'page']));
@@ -40,6 +50,24 @@ test('lists the terms of the type with their entry count', function () {
     termsPage()
         ->assertSeeInOrder(['News', 'news', '2'])
         ->assertDontSee('Some tag');
+});
+
+test('counts the published and internal entries of the terms, like files', function () {
+    TermType::register('file-tag', ['entry_types' => ['file']], 'core');
+    $photos = Term::factory()->create(['type' => 'file-tag']);
+    $photos->entries()->attach(File::factory(2)->create());
+    $news = Term::factory()->create();
+    $news->entries()->attach([
+        Entry::factory()->published()->create(['type' => 'page'])->id,
+        Entry::factory()->create(['type' => 'page'])->id,
+        Entry::factory()->create(['type' => 'page', 'status' => EntryStatus::Trash->value])->id,
+    ]);
+
+    $count = fn (string $type, Term $term): int => Livewire::test('pages::dashboard.terms', ['type' => $type])
+        ->viewData('listing')['records']->getCollection()->get($term->id)->entries_count;
+
+    expect($count('file-tag', $photos))->toBe(2)
+        ->and($count('category', $news))->toBe(1);
 });
 
 test('reorders the terms by dragging them in the custom order, listing the ones sharing a position newest first', function () {

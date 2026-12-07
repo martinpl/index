@@ -6,6 +6,8 @@ use App\Listing\Listing;
 use App\Listing\Tab;
 use App\Listing\WithListing;
 use App\Models\Setting;
+use App\Models\Term;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Livewire\Component;
 use Livewire\Livewire;
@@ -79,6 +81,39 @@ class GridPluginListing extends PluginListing
     protected function configure(Listing $listing): void
     {
         $listing->layouts(['table', 'grid']);
+    }
+}
+
+class DraggablePluginListing extends GridPluginListing
+{
+    protected function configure(Listing $listing): void
+    {
+        $listing->layouts(['table', 'grid'])->draggable();
+    }
+}
+
+class DraggableTermListing extends Component
+{
+    use WithListing;
+
+    protected function records(): Builder
+    {
+        return Term::query();
+    }
+
+    protected function columns(): array
+    {
+        return [Column::make('name')->sortable()];
+    }
+
+    protected function configure(Listing $listing): void
+    {
+        $listing->defaultSort('order')->reorderable()->draggable();
+    }
+
+    public function render(): string
+    {
+        return '<x-listing :$listing />';
     }
 }
 
@@ -177,3 +212,23 @@ test('shows the records as a grid of cards previewed by the image of the first c
 test('refuses layouts other than a table or grid', function () {
     Listing::make(fn (): Collection => collect())->layouts(['table', 'list']);
 })->throws(InvalidArgumentException::class);
+
+test('lets the records be dragged in the table and the grid when the listing allows it', function () {
+    Livewire::test(PluginListing::class)->assertDontSeeHtml('draggable="true"');
+
+    Livewire::test(DraggablePluginListing::class)
+        ->assertSeeHtml('draggable="true"')
+        ->set('layout', 'grid')
+        ->assertSeeHtml('draggable="true"');
+});
+
+test('drags the records into a new order instead while the table lets reorder them', function () {
+    Term::factory()->create();
+
+    Livewire::test(DraggableTermListing::class)
+        ->assertSeeHtml('wire:sort="reorder"')
+        ->assertDontSeeHtml('draggable="true"')
+        ->call('sortBy', 'name')
+        ->assertDontSeeHtml('wire:sort="reorder"')
+        ->assertSeeHtml('draggable="true"');
+});

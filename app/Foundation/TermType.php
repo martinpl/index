@@ -14,7 +14,7 @@ class TermType extends Type
     protected string $label = 'Term type';
 
     /**
-     * @param  array{name?: string, entry_types?: list<string>, hierarchical?: bool, can?: string, model?: class-string<Term>}  $config  Terms of a `hierarchical` type may have a parent, like categories. The `can` ability allows managing the terms of the type.
+     * @param  array{name?: string, entry_types?: list<string>, hierarchical?: bool, can?: string, ui?: bool, model?: class-string<Term>}  $config  Terms of a `hierarchical` type may have a parent, like categories. The `can` ability allows managing the terms of the type. Without `ui`, the dashboard has no page, menu item or metabox for the terms, like file folders, which the file library manages itself.
      */
     protected function attributes(string $key, array $config): array
     {
@@ -23,32 +23,28 @@ class TermType extends Type
             'entry_types' => $config['entry_types'] ?? [],
             'hierarchical' => $config['hierarchical'] ?? false,
             'can' => $config['can'] ?? 'entries.manage',
+            'ui' => $config['ui'] ?? true,
         ];
     }
 
     /**
      * Add a metabox to the editor of the entry types the term type belongs to, for choosing the terms of an entry,
-     * listing child terms under their parents.
+     * listing child terms under their parents, unless the term type hides its UI.
      *
-     * @param  array{key: string, name: string, entry_types: list<string>, owner: string}  $type
+     * @param  array{key: string, name: string, entry_types: list<string>, ui: bool, owner: string}  $type
      */
     protected function registered(array $type): void
     {
+        if (! $type['ui']) {
+            return;
+        }
+
         Metabox::register("terms.{$type['key']}", [
             'render' => function () use ($type): View {
-                $terms = Term::where('type', $type['key'])->orderBy('name')->get(['id', 'name', 'parent_id']);
-                $children = $terms->groupBy(fn (Term $term): int => $terms->contains('id', $term->parent_id) ? $term->parent_id : 0);
-
-                $flatten = function (int $parent, int $depth) use (&$flatten, $children): array {
-                    return $children->get($parent, collect())
-                        ->flatMap(fn (Term $term): array => [['term' => $term, 'depth' => $depth], ...$flatten($term->id, $depth + 1)])
-                        ->all();
-                };
-
                 return view('metaboxes.terms', [
                     'termType' => $type['key'],
                     'name' => Str::plural($type['name']),
-                    'terms' => $flatten(0, 0),
+                    'terms' => Term::nest(Term::whereType($type['key'])->orderBy('name')->get(['id', 'name', 'parent_id'])),
                 ]);
             },
             'with' => ['title' => Str::plural($type['name'])],
