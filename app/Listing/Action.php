@@ -159,7 +159,8 @@ class Action
     }
 
     /**
-     * Link the action to a URL instead of handling it.
+     * Link the action to a URL instead of handling it, or, when it is handled too, to open it in a new tab or window, like with
+     * a middle click, while a plain click handles it.
      *
      * @param  Closure(mixed): string  $url
      */
@@ -183,6 +184,11 @@ class Action
         $this->handle = $handle;
 
         return $this;
+    }
+
+    public function isHandled(): bool
+    {
+        return $this->handle !== null;
     }
 
     /**

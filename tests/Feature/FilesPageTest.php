@@ -96,6 +96,7 @@ test('edits the name and alternative text of an image', function () {
 
     filesPage()
         ->call('runAction', 'edit', $file->id)
+        ->assertDispatched('open-dialog-file-form')
         ->assertSet('editing', $file->id)
         ->assertSet('values', ['name' => 'IMG_0001', 'alt' => null, 'folder' => null])
         ->assertSee($file->url())
@@ -107,6 +108,7 @@ test('edits the name and alternative text of an image', function () {
         ->call('save')
         ->assertHasNoErrors()
         ->assertDispatched('toast', title: 'File updated.')
+        ->assertDispatched('close-dialog-file-form')
         ->assertSet('editing', null);
 
     assertDatabaseHas('entries', ['id' => $file->id, 'name' => 'Beach', 'slug' => 'img_0001']);
@@ -121,6 +123,14 @@ test('shows the edit URL of the file being edited, so it is still edited when th
         ->assertJs('history.replaceState(history.state, "", '.Js::from($file->editUrl()).' + location.search)')
         ->call('resetForm')
         ->assertJs('history.replaceState(history.state, "", '.Js::from(route('dashboard.entries', 'file')).' + location.search)');
+});
+
+test('opens the edit URL of the file from the edit action in a new tab, so it can be edited there', function () {
+    $file = File::factory()->create();
+
+    filesPage()
+        ->assertSeeHtml(e('window.open('.Js::from($file->editUrl()).', \'_blank\')'))
+        ->assertDontSeeHtml('href="'.e($file->editUrl()).'"');
 });
 
 test('sets the focus point of an image', function () {
@@ -155,6 +165,38 @@ test('edits only the name of files other than images', function () {
 
     assertDatabaseHas('entries', ['id' => $file->id, 'name' => 'Price list']);
     expect($file->hasMeta('alt'))->toBeFalse();
+});
+
+test('replaces the edited file with the uploaded one, leaving its sizes to the browser first', function () {
+    Storage::fake('public');
+    $file = app(StoreFile::class)(UploadedFile::fake()->image('beach.jpg'));
+    $upload = UploadedFile::fake()->image('sunset.png', 640, 480);
+
+    filesPage()
+        ->call('runAction', 'edit', $file->id)
+        ->assertSeeHtml('accept="image/*"')
+        ->set('replacement', $upload)
+        ->assertHasNoErrors()
+        ->assertDispatched('toast', title: 'File replaced.')
+        ->assertSet('replacement', null)
+        ->assertSet('resizing', ['sunset.png|'.$upload->getSize() => $file->id])
+        ->assertSet('editing', $file->id);
+
+    expect(File::find($file->id)->mimeType())->toBe('image/png');
+});
+
+test('refuses a replacement of another type than the edited file', function () {
+    Storage::fake('public');
+    $file = app(StoreFile::class)(UploadedFile::fake()->image('beach.jpg'));
+    $path = $file->filePath();
+
+    filesPage()
+        ->call('runAction', 'edit', $file->id)
+        ->set('replacement', UploadedFile::fake()->create('menu.pdf', 10, 'application/pdf'))
+        ->assertHasErrors(['replacement'])
+        ->assertSee('The file must be an image, like the file it replaces.');
+
+    expect(File::find($file->id)->filePath())->toBe($path);
 });
 
 test('deletes the selected files from the disk', function () {

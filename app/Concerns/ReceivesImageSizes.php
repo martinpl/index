@@ -2,6 +2,7 @@
 
 namespace App\Concerns;
 
+use App\Actions\ReplaceFile;
 use App\Actions\StoreFile;
 use App\Actions\StoreImageSizes;
 use App\Entries\File;
@@ -40,11 +41,31 @@ trait ReceivesImageSizes
     {
         $file = $storeFile($upload, ['user_id' => Auth::id(), 'folder' => $folder], resizedInBrowser: true);
 
-        if (in_array($file->mimeType(), File::BROWSER_RESIZABLE, true)) {
-            $this->resizing[$upload->getClientOriginalName().'|'.$upload->getSize()] = $file->getKey();
-        }
+        $this->resizeInBrowser($file, $upload);
 
         return $file;
+    }
+
+    /**
+     * Replace the file of the file library with the uploaded one, leaving its image sizes to the browser first.
+     */
+    protected function replaceWithUpload(ReplaceFile $replaceFile, File $file, TemporaryUploadedFile $upload): File
+    {
+        $file = $replaceFile($file, $upload, resizedInBrowser: true);
+
+        $this->resizeInBrowser($file, $upload);
+
+        return $file;
+    }
+
+    /**
+     * Let the browser send the sizes of the image stored from the upload, unless it cannot resize images of its format.
+     */
+    protected function resizeInBrowser(File $file, TemporaryUploadedFile $upload): void
+    {
+        if ($file->isBrowserResizable()) {
+            $this->resizing[$upload->getClientOriginalName().'|'.$upload->getSize()] = $file->getKey();
+        }
     }
 
     /**
@@ -53,9 +74,7 @@ trait ReceivesImageSizes
      */
     protected function setFocus(File $file, int $x, int $y): void
     {
-        $inBrowser = in_array($file->mimeType(), File::BROWSER_RESIZABLE, true);
-
-        if (! $file->setFocus($x, $y, $inBrowser ? now()->addMinutes(2) : null) || ! $inBrowser) {
+        if (! $file->setFocus($x, $y, resizedInBrowser: true) || ! $file->isBrowserResizable()) {
             return;
         }
 

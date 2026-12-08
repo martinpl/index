@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\ReplaceFile;
 use App\Actions\StoreFile;
 use App\Entries\File;
 use App\Enums\EntryStatus;
@@ -8,6 +9,7 @@ use App\Models\Entry;
 use App\Models\Setting;
 use App\Models\Site;
 use App\Models\User;
+use App\Terms\FileFolder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
@@ -123,6 +125,45 @@ test('plugins can allow more file types through the file.extensions filter', fun
     $file = app(StoreFile::class)(UploadedFile::fake()->create('page.html', 1, 'text/html'));
 
     expect($file->fileName())->toBe('page.html');
+});
+
+test('replaces the file of an entry with the upload under a URL of its own, keeping its details, deleting the previous file and its resized images', function () {
+    Storage::fake('public');
+    travelTo(now()->setDate(2026, 11, 5));
+    $folder = FileFolder::factory()->create();
+    $file = app(StoreFile::class)(UploadedFile::fake()->image('beach.jpg', 1000, 800), ['alt' => 'Waves on a sandy beach', 'folder' => $folder]);
+    $file->setFocus(30, 20);
+    $previousSizes = $file->sizesDirectory();
+    Storage::disk('public')->assertExists($previousSizes);
+
+    travelTo(now()->setDate(2026, 12, 1));
+    $replaced = app(ReplaceFile::class)($file, UploadedFile::fake()->image('beach.png', 640, 480));
+
+    $file = File::find($file->id);
+    expect($replaced->is($file))->toBeTrue()
+        ->and($file->filePath())->toBe('files/2026/12/beach.png')
+        ->and($file->mimeType())->toBe('image/png')
+        ->and([$file->width(), $file->height()])->toBe([640, 480])
+        ->and($file->only(['name', 'slug']))->toBe(['name' => 'beach', 'slug' => 'beach'])
+        ->and($file->alt())->toBe('Waves on a sandy beach')
+        ->and($file->focus())->toBe(['x' => 30, 'y' => 20])
+        ->and($file->folder()->is($folder))->toBeTrue()
+        ->and($file->missingSizes())->toBe([])
+        ->and(collect($file->sizes())->pluck('path')->filter()->all())->each->toStartWith($file->sizesDirectory().'/');
+    Storage::disk('public')->assertMissing(['files/2026/11/beach.jpg', $previousSizes]);
+    Storage::disk('public')->assertExists($file->filePath());
+});
+
+test('refuses replacing a file with one of another type', function () {
+    Storage::fake('public');
+    $file = app(StoreFile::class)(UploadedFile::fake()->image('beach.jpg'));
+    $path = $file->filePath();
+
+    expect(fn () => app(ReplaceFile::class)($file, UploadedFile::fake()->create('menu.pdf', 10, 'application/pdf')))
+        ->toThrow(DomainException::class, 'Files of type [application/pdf] may not replace files of type [image/jpeg].');
+
+    expect(File::find($file->id)->filePath())->toBe($path)
+        ->and(Storage::disk('public')->allFiles())->not->toContain(fn (string $stored) => str_ends_with($stored, '.pdf'));
 });
 
 test('deletes files permanently with their meta and file instead of trashing them', function () {

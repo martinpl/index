@@ -27,6 +27,33 @@ class StoreFile
      */
     public function __invoke(HttpFile $upload, array $attributes = [], bool $resizedInBrowser = false): File
     {
+        $stored = $this->storeOnDisk($upload);
+
+        $file = File::create(['name' => $stored['name'], 'owner' => 'core', ...Arr::except($attributes, ['alt', 'folder']), 'content' => $stored['path']]);
+
+        $file->setMeta('mime_type', $stored['mime_type'], 'core');
+        $file->setMeta('metadata', $stored['metadata'], 'core');
+        $file->setMeta('alt', $attributes['alt'] ?? null, 'core');
+
+        if ($attributes['folder'] ?? null) {
+            $file->moveTo($attributes['folder']);
+        }
+
+        $file->generateMissingSizes($resizedInBrowser);
+
+        return $file;
+    }
+
+    /**
+     * Store the uploaded file on the disk of the file library, in the directory of the current site for the current month, under
+     * a URL-friendly version of its name, and SVG images without what could run scripts.
+     *
+     * @return array{name: string, path: string, mime_type: string, metadata: array{filesize?: int, width?: int, height?: int}}
+     *
+     * @throws DomainException When the extension guessed from the file's contents may not be added to the file library, or an SVG image is invalid.
+     */
+    public function storeOnDisk(HttpFile $upload): array
+    {
         $extension = $upload->guessExtension();
 
         if (! in_array($extension, File::extensions(), true)) {
@@ -55,19 +82,12 @@ class StoreFile
 
         throw_unless($path, DomainException::class, "The file [$originalName] could not be stored.");
 
-        $file = File::create(['name' => $originalName, 'owner' => 'core', ...Arr::except($attributes, ['alt', 'folder']), 'content' => $path]);
-
-        $file->setMeta('mime_type', $mimeType, 'core');
-        $file->setMeta('metadata', array_filter(['filesize' => $fileSize, 'width' => $width, 'height' => $height], filled(...)), 'core');
-        $file->setMeta('alt', $attributes['alt'] ?? null, 'core');
-
-        if ($attributes['folder'] ?? null) {
-            $file->moveTo($attributes['folder']);
-        }
-
-        $file->generateMissingSizes($resizedInBrowser && in_array($mimeType, File::BROWSER_RESIZABLE, true) ? now()->addMinutes(2) : null);
-
-        return $file;
+        return [
+            'name' => $originalName,
+            'path' => $path,
+            'mime_type' => $mimeType,
+            'metadata' => array_filter(['filesize' => $fileSize, 'width' => $width, 'height' => $height], filled(...)),
+        ];
     }
 
     /**

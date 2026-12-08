@@ -10,7 +10,6 @@ use App\Models\Entry;
 use App\Models\FileUsage;
 use App\Terms\FileFolder;
 use Database\Factories\FileFactory;
-use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -64,6 +63,11 @@ class File extends Entry
      * nor keep the animation of GIFs.
      */
     const BROWSER_RESIZABLE = ['image/jpeg', 'image/png', 'image/webp'];
+
+    /**
+     * The minutes the server waits for the browser to send the sizes of an image it resizes, before resizing it to the ones still missing.
+     */
+    const BROWSER_RESIZE_MINUTES = 2;
 
     /**
      * The focus point of images without one, their centre.
@@ -230,6 +234,14 @@ class File extends Entry
     }
 
     /**
+     * Whether the dashboard resizes the image in the browser, as browsers can encode images of its type.
+     */
+    public function isBrowserResizable(): bool
+    {
+        return in_array($this->mimeType(), self::BROWSER_RESIZABLE, true);
+    }
+
+    /**
      * The sizes the image was resized to, keyed by the registered image size, with the signature of the size it was resized for and,
      * unless the image is not larger than the size, the `path`, `width` and `height` of the resized image.
      *
@@ -317,11 +329,12 @@ class File extends Entry
 
     /**
      * Set the point of the image kept in view when it is cropped, in percents of its width and height, cropping its cropped sizes
-     * again around it in the background, after the given delay when it is given, like to let the browser crop them first.
+     * again around it in the background.
      *
+     * @param  bool  $resizedInBrowser  Whether the browser crops the image again first, so it is cropped in the background only later.
      * @return bool Whether the focus point changed.
      */
-    public function setFocus(int $x, int $y, ?DateTimeInterface $delay = null): bool
+    public function setFocus(int $x, int $y, bool $resizedInBrowser = false): bool
     {
         $focus = ['x' => max(0, min(100, $x)), 'y' => max(0, min(100, $y))];
 
@@ -330,7 +343,7 @@ class File extends Entry
         }
 
         $this->setMeta('focus', $focus === self::CENTRE ? null : $focus, 'core');
-        $this->generateMissingSizes($delay);
+        $this->generateMissingSizes($resizedInBrowser);
 
         return true;
     }
@@ -358,14 +371,16 @@ class File extends Entry
     }
 
     /**
-     * Resize the image to the sizes it is missing in the background, like sizes registered by a theme after it was added, after the
-     * given delay when it is given, like to let the browser resize them first. The image is resized once at a time, so the sizes it is
-     * missing meanwhile are not resized again before then.
+     * Resize the image to the sizes it is missing in the background, like sizes registered by a theme after it was added. The image is
+     * resized once at a time, so the sizes it is missing meanwhile are not resized again before then.
+     *
+     * @param  bool  $resizedInBrowser  Whether the browser resizes the image first, so it is resized only `BROWSER_RESIZE_MINUTES` later,
+     *                                  to the sizes the browser does not send by then, unless the browser cannot resize images of its type.
      */
-    public function generateMissingSizes(?DateTimeInterface $delay = null): void
+    public function generateMissingSizes(bool $resizedInBrowser = false): void
     {
         if ($this->missingSizes()) {
-            GenerateImageSizes::dispatch($this)->delay($delay);
+            GenerateImageSizes::dispatch($this)->delay($resizedInBrowser && $this->isBrowserResizable() ? now()->addMinutes(self::BROWSER_RESIZE_MINUTES) : null);
 
             // Resized now when the queue is sync.
             $this->unsetRelation('meta');

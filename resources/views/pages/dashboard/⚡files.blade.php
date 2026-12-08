@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\ReplaceFile;
 use App\Actions\StoreFile;
 use App\Concerns\ManagesFolders;
 use App\Concerns\ReceivesImageSizes;
@@ -41,6 +42,11 @@ new class extends Component
      * @var list<TemporaryUploadedFile>
      */
     public array $uploads = [];
+
+    /**
+     * The file replacing the file being edited.
+     */
+    public ?TemporaryUploadedFile $replacement = null;
 
     /**
      * The ID of the file being edited, or null when editing none.
@@ -94,6 +100,39 @@ new class extends Component
     }
 
     /**
+     * Replace the file being edited with the uploaded one as soon as it is uploaded, keeping its details and where it is used.
+     */
+    public function updatedReplacement(ReplaceFile $replaceFile): void
+    {
+        $file = $this->editedFile ?? abort(404);
+
+        $this->validate([
+            'replacement' => [...File::uploadRules(), function (string $attribute, TemporaryUploadedFile $value, \Closure $fail) use ($file): void {
+                if (File::typeOf($value->getMimeType()) !== $file->fileType()) {
+                    $fail(__('The file must be :type, like the file it replaces.', ['type' => $this->typeArticles()[$file->fileType()]]));
+                }
+            }],
+        ], [], ['replacement' => __('file')]);
+
+        $this->replaceWithUpload($replaceFile, $file, $this->replacement);
+
+        $this->dispatch('toast', type: 'success', title: __('File replaced.'));
+
+        $this->replacement = null;
+        unset($this->editedFile);
+    }
+
+    /**
+     * The types of files with their indefinite article, like "an image".
+     *
+     * @return array<string, string>
+     */
+    protected function typeArticles(): array
+    {
+        return ['image' => __('an image'), 'video' => __('a video'), 'audio' => __('an audio file'), 'document' => __('a document'), 'archive' => __('an archive')];
+    }
+
+    /**
      * Validate and store the details of the file being edited.
      */
     public function save(): void
@@ -122,22 +161,24 @@ new class extends Component
     }
 
     /**
-     * Start editing the file, showing its edit URL, so it is still edited when the page is reloaded.
+     * Start editing the file in its dialog, showing its edit URL, so it is still edited when the page is reloaded.
      */
     protected function editFile(File $file): void
     {
         $this->fillForm($file);
         $this->replaceUrl($file->editUrl());
+        $this->dispatch('open-dialog-file-form');
     }
 
     /**
-     * Stop editing the file, showing the URL of the file library again.
+     * Stop editing the file, closing its dialog and showing the URL of the file library again.
      */
     public function resetForm(): void
     {
         $this->fillForm();
         $this->resetValidation();
         $this->replaceUrl(route('dashboard.entries', File::$type));
+        $this->dispatch('close-dialog-file-form');
     }
 
     /**
@@ -154,6 +195,7 @@ new class extends Component
     protected function fillForm(?File $file = null): void
     {
         $this->editing = $file?->getKey();
+        $this->replacement = null;
         $this->focus = $file?->focus() ?? File::CENTRE;
         unset($this->editedFile);
         $this->fillValues($file ? ['name' => $file->name, 'alt' => $file->alt(), 'folder' => $file->folder()?->getKey()] : []);
@@ -240,6 +282,7 @@ new class extends Component
             Action::make('edit')
                 ->label(__('Edit'))
                 ->icon('lucide-pencil')
+                ->url(fn (File $file): string => $file->editUrl())
                 ->handle(fn (Collection $files) => $this->editFile($files->first())),
             Action::make('move')
                 ->label(__('Move'))
@@ -328,28 +371,10 @@ new class extends Component
             :$fileCount
             :$unfiledCount
         />
-        <div @class(['grid items-start gap-8', 'xl:grid-cols-[minmax(0,2fr)_minmax(0,4fr)]' => $file])>
-            @if ($file)
-                <form wire:submit="save" wire:key="file-form-{{ $file->id }}" class="flex flex-col gap-6">
-                    @if ($file->isImage() && $file->width() && $file->height())
-                        <x-file.focus-picker :$file wire:key="file-focus-{{ $file->id }}" />
-                    @else
-                        <x-file.thumbnail :$file class="aspect-video h-auto w-full object-contain" />
-                    @endif
-                    <x-file.details :$file />
-                    <x-schema :$schema :$values />
-                    <div class="flex gap-2">
-                        <x-ui.button type="submit">{{ __('Update') }}</x-ui.button>
-                        <x-ui.button type="button" variant="outline" wire:click="resetForm">
-                            {{ __('Cancel') }}
-                        </x-ui.button>
-                    </div>
-                </form>
-            @endif
-            <x-listing :$listing />
-        </div>
+        <x-listing :$listing />
     </div>
 
+    <x-file.edit-dialog :$file :$schema :$values />
     <x-file.folder-dialog :folder="$this->editedFolder" :parent="$folderParent" />
     <x-file.move-dialog :$moving :target="$moveTarget" />
 </div>
