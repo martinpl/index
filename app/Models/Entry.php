@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -281,6 +282,30 @@ class Entry extends Model
     public function restore(): bool
     {
         return $this->update(['status' => $this->newInstance()->status]);
+    }
+
+    /**
+     * Save a copy of the entry, with its content, meta and terms, starting with the status the entries of its type start
+     * with, like draft, and a slug of its own.
+     *
+     * @param  array<string, mixed>  $attributes  The attributes to override in the copy, like its author.
+     */
+    public function duplicate(array $attributes = []): static
+    {
+        return DB::transaction(function () use ($attributes): static {
+            $copy = $this->replicate(['slug']);
+            $copy->fill([
+                'name' => __(':name (copy)', ['name' => $this->name]),
+                'status' => $this->newInstance()->status,
+                'owner' => 'core',
+                ...$attributes,
+            ])->save();
+
+            $copy->meta()->createMany($this->meta->map->only(['key', 'value', 'owner']));
+            $copy->terms()->attach($this->terms()->allRelatedIds());
+
+            return $copy;
+        });
     }
 
     public function forceDelete(): ?bool

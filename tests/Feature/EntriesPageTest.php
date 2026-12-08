@@ -241,7 +241,7 @@ test('runs a bulk action on the selected entries of the type', function () {
 
     entriesPage()
         ->set('selected', [...$pages->pluck('id')->map(fn (int $id): string => (string) $id), (string) $post->id])
-        ->assertSee('Move to trash')
+        ->assertSeeHtml('data-value="trash"')
         ->assertDontSee(['Restore', 'Delete permanently'])
         ->call('runAction', 'trash')
         ->assertSet('selected', [])
@@ -257,4 +257,20 @@ test('runs a bulk action on the selected entries of the type', function () {
 test('rejects unknown actions and running a single entry action in bulk', function () {
     entriesPage()->call('runAction', 'missing', 1)->assertNotFound();
     entriesPage()->call('runAction', 'view')->assertNotFound();
+});
+
+test('duplicates the selected entries as drafts of the current user', function () {
+    $user = entryManager();
+    actingAs($user);
+    $pages = Entry::factory(2)->published()->sequence(['name' => 'About us'], ['name' => 'Contact'])->create(['type' => 'page']);
+    $trashed = Entry::factory()->create(['type' => 'page', 'name' => 'Old', 'status' => EntryStatus::Trash]);
+
+    entriesPage()
+        ->set('selected', [...$pages->pluck('id')->map(fn (int $id): string => (string) $id), (string) $trashed->id])
+        ->call('runAction', 'duplicate')
+        ->assertDispatched('toast', title: '2 entries duplicated.')
+        ->assertSeeText(['About us (copy) — Draft', 'Contact (copy) — Draft']);
+
+    expect(Entry::withAnyStatus()->where('user_id', $user->id)->pluck('name')->sort()->values()->all())->toBe(['About us (copy)', 'Contact (copy)'])
+        ->and(Entry::withAnyStatus()->where('name', 'Old (copy)')->exists())->toBeFalse();
 });

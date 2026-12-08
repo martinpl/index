@@ -104,14 +104,17 @@ new class extends Component
                 ->icon('lucide-pencil')
                 ->visible(fn (Entry $entry): bool => ! $entry->trashed())
                 ->url(fn (Entry $entry): string => $entry->editUrl()),
-            Action::make('view')
-                ->label(__('View'))
-                ->icon('lucide-external-link')
-                ->visible(fn (Entry $entry): bool => $entry->exists && $entry->status === EntryStatus::Publish->value)
-                ->url(fn (Entry $entry): string => $entry->url()),
+            Action::make('duplicate')
+                ->label(__('Duplicate'))
+                ->icon('lucide-copy')
+                ->bulk()
+                ->visible(fn (Entry $entry): bool => $entry->trashable())
+                ->handle(fn (Collection $entries) => $entries->each->duplicate(['user_id' => Auth::id()]))
+                ->successMessage(fn (Collection $entries): string => trans_choice(':count entry duplicated.|:count entries duplicated.', $entries->count())),
             Action::make('trash')
-                ->label(__('Move to trash'))
+                ->label(__('Trash'))
                 ->icon('lucide-trash')
+                ->destructive()
                 ->bulk()
                 ->visible(fn (Entry $entry): bool => $entry->trashable())
                 ->handle(fn (Collection $entries) => $entries->each->delete())
@@ -132,6 +135,11 @@ new class extends Component
                 ->visible(fn (Entry $entry): bool => $entry->trashed())
                 ->handle(fn (Collection $entries) => $entries->each->forceDelete())
                 ->successMessage(fn (Collection $entries): string => trans_choice(':count entry permanently deleted.|:count entries permanently deleted.', $entries->count())),
+            Action::make('view')
+                ->label(__('View'))
+                ->icon('lucide-external-link')
+                ->visible(fn (Entry $entry): bool => $entry->exists && $entry->status === EntryStatus::Publish->value)
+                ->url(fn (Entry $entry): string => $entry->url()),
         ], $this->type);
     }
 
