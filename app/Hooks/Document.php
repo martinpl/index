@@ -5,6 +5,8 @@ namespace App\Hooks;
 use App\Attributes\Action;
 use App\Facades\Assets;
 use App\Facades\Filter;
+use Illuminate\Foundation\Vite;
+use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
 
 class Document
 {
@@ -60,5 +62,26 @@ class Document
         }
 
         echo view('partials.admin-bar.admin-bar')->render();
+    }
+
+    #[Action('head')]
+    public function adminBarStyles(): void
+    {
+        if (auth()->guest()) {
+            return;
+        }
+
+        echo FrontendAssets::styles();
+        echo app(Vite::class)(['resources/css/app.css', 'resources/js/head.js']);
+    }
+
+    #[Action('footer')]
+    public function adminBarScripts(): void
+    {
+        if (auth()->guest()) {
+            return;
+        }
+
+        echo FrontendAssets::scripts();
     }
 }

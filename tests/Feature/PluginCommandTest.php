@@ -70,7 +70,8 @@ test('manages a plugin through commands', function () {
         ->expectsOutput('Deleted plugin [seo].')
         ->assertSuccessful();
 
-    expect(base_path('plugins/seo'))->not->toBeDirectory();
+    expect(base_path('plugins/seo'))->not->toBeDirectory()
+        ->and(Plugin::isInstalled('seo'))->toBeFalse();
 
     File::delete($archive);
 });

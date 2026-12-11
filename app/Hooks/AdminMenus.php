@@ -29,6 +29,7 @@ class AdminMenus
         $this->site($bar);
         $this->new($bar);
         $this->edit($bar);
+        $this->notifications($bar);
         $this->account($bar);
     }
 
@@ -140,6 +141,18 @@ class AdminMenus
             'icon' => 'lucide-layout-template',
             'position' => 30,
             'can' => fn (): bool => Entry::current()?->layout() && Gate::allows(EntryType::get(Layout::$type)['can']),
+        ]);
+    }
+
+    /**
+     * Add the notification center, where the user reads the notifications sent to them.
+     */
+    protected function notifications(AdminBar $bar): void
+    {
+        $bar->add('notifications', [
+            'title' => fn (): View => view('partials.admin-bar.notifications'),
+            'align' => 'end',
+            'position' => 0,
         ]);
     }
 

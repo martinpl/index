@@ -1,8 +1,3 @@
-@php($isDashboard = request()->routeIs('dashboard.*', 'profile.*', 'security.*'))
-@if (! $isDashboard)
-    @php(\Livewire\Livewire::forceAssetInjection())
-    @vite(['resources/css/app.css', 'resources/js/head.js'])
-@endif
 <x-ui.menubar
     id="admin-bar"
     data-admin-bar
@@ -12,7 +7,9 @@
     @foreach (['start', 'end'] as $align)
         <div @class(['flex items-center gap-1', 'ms-auto' => $align === 'end'])>
             @foreach ($menus->where('align', $align) as $menu)
-                @if ($menu['children']->isEmpty())
+                @if ($menu['title'] instanceof \Illuminate\Contracts\Support\Htmlable && $menu['children']->isEmpty())
+                    {{ $menu['title'] }}
+                @elseif ($menu['children']->isEmpty())
                     <a
                         href="{{ $menu['url'] }}"
                         @if ($menu['label']) aria-label="{{ $menu['label'] }}" @endif

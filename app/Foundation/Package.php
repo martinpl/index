@@ -2,6 +2,7 @@
 
 namespace App\Foundation;
 
+use App\Models\DatabaseNotification;
 use App\Models\Entry;
 use App\Models\EntryMeta;
 use App\Models\Setting;
@@ -25,31 +26,58 @@ abstract class Package
 
     protected bool $skipped = false;
 
+    /**
+     * The manifests of the installed packages, keyed by their slug, read once until a package is installed or deleted.
+     *
+     * @var Collection<string, array{slug: string, name: string, version: string|null, description: string|null}>|null
+     */
+    private ?Collection $installed = null;
+
     abstract public function isActive(string $name): bool;
 
     abstract public function deactivate(string $name): void;
 
     abstract protected function directory(): string;
 
+    /**
+     * The installed packages, keyed by their slug, with whether they are active on the current site.
+     *
+     * @return Collection<string, array{slug: string, name: string, version: string|null, description: string|null, status: string}>
+     */
     public function list(): Collection
+    {
+        return $this->installed()->map(fn (array $package): array => [
+            ...$package,
+            'status' => $this->isActive($package['slug']) ? 'active' : 'inactive',
+        ]);
+    }
+
+    public function isInstalled(string $name): bool
+    {
+        return $this->installed()->has($name);
+    }
+
+    /**
+     * Read the installed packages again the next time they are listed, once one is installed or deleted.
+     */
+    public function forgetInstalled(): void
+    {
+        $this->installed = null;
+    }
+
+    /**
+     * @return Collection<string, array{slug: string, name: string, version: string|null, description: string|null}>
+     */
+    protected function installed(): Collection
     {
         if (! File::isDirectory($this->path())) {
             return collect();
         }
 
-        return collect(File::directories($this->path()))
-            ->mapWithKeys(function (string $path): array {
-                $package = $this->manifest($path);
-                $package['status'] = $this->isActive($package['slug']) ? 'active' : 'inactive';
-
-                return [$package['slug'] => $package];
-            })
+        return $this->installed ??= collect(File::directories($this->path()))
+            ->map($this->manifest(...))
+            ->keyBy('slug')
             ->sortKeys();
-    }
-
-    public function isInstalled(string $name): bool
-    {
-        return $this->list()->has($name);
     }
 
     /**
@@ -81,6 +109,7 @@ abstract class Package
 
         $this->unlink($name);
         File::deleteDirectory($this->path($name));
+        $this->forgetInstalled();
     }
 
     /**
@@ -146,12 +175,16 @@ abstract class Package
                 EntryMeta::query()->ownedBy($owner)->delete();
                 TermMeta::query()->ownedBy($owner)->delete();
                 UserMeta::query()->ownedBy($owner)->delete();
+                DatabaseNotification::query()->ownedBy($owner)->delete();
 
                 app(SettingCache::class)->flush();
             });
         }
     }
 
+    /**
+     * @return array{slug: string, name: string, version: string|null, description: string|null}
+     */
     public function manifest(string $path): array
     {
         $manifest = json_decode(File::get($path.'/composer.json'), true);
@@ -206,5 +239,17 @@ abstract class Package
         }
 
         self::$autoloaded[$path] = true;
+    }
+
+    /**
+     * The active packages, keyed by their owner key, like `plugins/blog`.
+     *
+     * @return Collection<string, array{slug: string, name: string, version: string|null, description: string|null, status: string}>
+     */
+    public function activeOwners(): Collection
+    {
+        return $this->list()
+            ->where('status', 'active')
+            ->keyBy(fn (array $package): string => $this->owner($package['slug']));
     }
 }

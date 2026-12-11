@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Facades\Plugin;
+use App\Facades\Theme;
 use App\Models\Concerns\BelongsToSite;
 use App\Models\Concerns\HasMeta;
 use App\Models\Concerns\HasRoles;
@@ -11,6 +13,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -96,5 +99,20 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return (bool) Site::find(1)?->execute(
             fn (): ?bool => static::query()->firstWhere('email', $this->email)?->can('sites.manage'),
         );
+    }
+
+    /**
+     * The user's notifications of the app and of the active packages, latest first, in the notifications table of the site, as
+     * those of a package are hidden, and left unread, while it is inactive.
+     *
+     * @return MorphMany<DatabaseNotification, $this>
+     */
+    public function notifications(): MorphMany
+    {
+        $owners = ['core', ...Plugin::activeOwners()->keys(), ...Theme::activeOwners()->keys()];
+
+        return $this->morphMany(DatabaseNotification::class, 'notifiable')
+            ->whereIn('owner', $owners)
+            ->latest();
     }
 }

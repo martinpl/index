@@ -41,8 +41,10 @@ test('the dashboard menu links to listing and adding plugins', function () {
 test('shows the plugin installer only once asked to, or at the create URL', function () {
     actingAs(pluginManager());
 
-    get(route('dashboard.plugins'))->assertOk()->assertSee('x-data="{ open: false }"', false);
-    get(route('dashboard.plugins.create'))->assertOk()->assertDontSee('x-data="{ open: false }"', false)->assertSee('x-data="{ open: true }"', false);
+    $installerState = fn (string $html): ?string => preg_match('/id="plugin-installer"\s+x-data="\{ open: (\w+) \}"/', $html, $matches) ? $matches[1] : null;
+
+    expect($installerState(get(route('dashboard.plugins'))->assertOk()->getContent()))->toBe('false')
+        ->and($installerState(get(route('dashboard.plugins.create'))->assertOk()->getContent()))->toBe('true');
 });
 
 test('lists the installed plugins', function () {

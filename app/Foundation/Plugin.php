@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
-// TODO: Perfs we could cache list() in memory and use that in helpers
 // TODO: Value object for plugin?
 class Plugin extends Package
 {

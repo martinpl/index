@@ -21,6 +21,7 @@ use App\Facades\Settings;
 use App\Facades\TermType;
 use App\Models\Entry;
 use App\Models\Term;
+use App\Notifications\Notice;
 use App\Schema\Component;
 use Closure;
 use Illuminate\Console\Scheduling\Schedule;
@@ -41,6 +42,15 @@ abstract class PackageServiceProvider extends ServiceProvider
         $file = (new ReflectionClass(static::class))->getFileName();
 
         return Str::of($file)->after(base_path().'/')->explode('/')->take(2)->implode('/');
+    }
+
+    /**
+     * Start a notification of the package for the notification center of the admin bar, showing the package's name, hidden
+     * while the package is inactive and deleted with it, see `Notice`.
+     */
+    public static function notice(string $title): Notice
+    {
+        return Notice::make($title)->owner(static::owner());
     }
 
     /**

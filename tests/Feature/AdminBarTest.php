@@ -55,6 +55,17 @@ describe('on the site', function () {
         Setting::set('active_theme', 'howdy', 'core');
     });
 
+    test('loads Livewire once for its menus, on the not found page too', function (Closure $path, int $status) {
+        actingAs(User::factory()->create());
+
+        $html = get($path())->assertStatus($status)->getContent();
+
+        expect(substr_count($html, 'data-update-uri'))->toBe(1);
+    })->with([
+        'a page' => [fn () => Entry::factory()->published()->create(['type' => 'page'])->url(), 200],
+        'the not found page' => [fn () => '/missing', 404],
+    ]);
+
     test('is not shown to guests', function () {
         $page = Entry::factory()->published()->create(['type' => 'page']);
 
