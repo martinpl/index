@@ -342,20 +342,27 @@ class AdminMenus
             'title' => __('Tools'),
             'icon' => 'lucide-wrench',
             'position' => 95,
-            'can' => fn (): bool => Gate::any(['jobs.manage', 'schedule.manage']),
+            'can' => fn (): bool => Gate::any(['health.manage', 'jobs.manage', 'schedule.manage']),
+        ]);
+        $menu->add('tools.health', [
+            'title' => __('Site Health'),
+            'url' => route('dashboard.health'),
+            'parent' => 'tools',
+            'position' => 0,
+            'can' => 'health.manage',
         ]);
         $menu->add('tools.jobs', [
             'title' => __('Jobs'),
             'url' => route('dashboard.jobs'),
             'parent' => 'tools',
-            'position' => 0,
+            'position' => 10,
             'can' => 'jobs.manage',
         ]);
         $menu->add('tools.schedule', [
             'title' => __('Schedule'),
             'url' => route('dashboard.schedule'),
             'parent' => 'tools',
-            'position' => 10,
+            'position' => 20,
             'can' => 'schedule.manage',
         ]);
 

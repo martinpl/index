@@ -1,1 +1,5 @@
-<x-layouts::app :title="__('Dashboard')"></x-layouts::app>
+<x-layouts::app :title="__('Dashboard')">
+    @can('health.manage')
+        <livewire:health.status />
+    @endcan
+</x-layouts::app>

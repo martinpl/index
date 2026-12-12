@@ -260,4 +260,22 @@ class Scheduler
             default => $callback::class.'::__invoke',
         };
     }
+
+    /**
+     * When the scheduler last ran the schedule of the site, due tasks or not, telling whether it still runs every minute.
+     */
+    public function lastHeartbeat(): ?CarbonInterface
+    {
+        $timestamp = $this->cache->get('schedule:heartbeat');
+
+        return is_int($timestamp) ? Date::createFromTimestamp($timestamp) : null;
+    }
+
+    /**
+     * Record that the scheduler runs the schedule of the site, as it starts `schedule:run` every minute.
+     */
+    public function recordHeartbeat(): void
+    {
+        rescue(fn () => $this->cache->forever('schedule:heartbeat', Date::now()->getTimestamp()));
+    }
 }

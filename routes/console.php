@@ -1,5 +1,6 @@
 <?php
 
+use App\Facades\SiteHealth;
 use App\Models\DatabaseNotification;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -10,3 +11,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('model:prune', ['--model' => DatabaseNotification::class])->weekly();
+
+Schedule::call(fn () => SiteHealth::notifyNewIssues())->weekly()->name('Check site health');

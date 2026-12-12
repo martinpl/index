@@ -7,6 +7,7 @@ use App\Assets\Css;
 use App\Assets\Js;
 use App\Assets\Vite;
 use App\Blocks\Block;
+use App\Enums\HealthCategory;
 use App\Facades\Action;
 use App\Facades\Assets;
 use App\Facades\BlockType;
@@ -18,6 +19,7 @@ use App\Facades\Menus;
 use App\Facades\Metabox;
 use App\Facades\PageTemplates;
 use App\Facades\Settings;
+use App\Facades\SiteHealth;
 use App\Facades\TermType;
 use App\Models\Entry;
 use App\Models\Term;
@@ -195,5 +197,40 @@ abstract class PackageServiceProvider extends ServiceProvider
     protected function addSchedule(Closure $callback): void
     {
         $this->callAfterResolving(Schedule::class, $callback);
+    }
+
+    /**
+     * Add a check to Site Health, returning an `App\Health\Result` telling whether something keeps the package from working well, like
+     * a missing API key, or null when it does not apply. Name its key after the package, like `blog.feeds`. Its dependencies are
+     * injected from the container. Checks run on every visit to Site Health, so they must be quick. One waiting on another server
+     * is `async`, run once the page has loaded, with short timeouts, like `Http::timeout(5)`.
+     * Users who may manage the site's health are notified of the critical issues found by the daily check. Its `category` tells
+     * whether it is about security, performance, or reliability, the default.
+     *
+     *     $this->addHealthCheck('blog.feeds', [
+     *         'label' => 'Blog feeds',
+     *         'category' => HealthCategory::Reliability,
+     *         'check' => fn (): Result => Feed::failing()->exists()
+     *             ? Result::recommended(__('Some feeds cannot be imported'))->link(__('View feeds'), route('blog.feeds'))
+     *             : Result::good(__('Every feed is imported')),
+     *     ]);
+     *
+     * @param  array{label?: string, category?: HealthCategory, check: Closure|string, async?: bool, position?: int}  $config
+     */
+    protected function addHealthCheck(string $key, array $config): void
+    {
+        SiteHealth::register($key, $config, static::owner());
+    }
+
+    /**
+     * Add a section of information about the package to Site Health, which users share when asking for help, its `values`
+     * returning values keyed by their label, like `['API' => 'connected', 'Feeds' => 12]`. The `site-health.info` filter
+     * changes the values of every section, like leaving out one telling too much.
+     *
+     * @param  array{label?: string, values: Closure|string, position?: int}  $config
+     */
+    protected function addHealthInfo(string $key, array $config): void
+    {
+        SiteHealth::registerInfo($key, $config, static::owner());
     }
 }

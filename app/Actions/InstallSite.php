@@ -51,6 +51,7 @@ class InstallSite
             'users.manage',
             'themes.manage',
             'plugins.manage',
+            'health.manage',
             'jobs.manage',
             'schedule.manage',
             'settings.manage',

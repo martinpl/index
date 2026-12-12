@@ -34,8 +34,10 @@ use App\Foundation\PageTemplates;
 use App\Foundation\Plugin;
 use App\Foundation\Role;
 use App\Foundation\Settings;
+use App\Foundation\SiteHealth;
 use App\Foundation\TermType;
 use App\Foundation\Theme;
+use App\Health\CoreChecks;
 use App\Hooks\AdminMenus;
 use App\Hooks\Document;
 use App\Models\Entry;
@@ -51,6 +53,7 @@ use App\Terms\FileFolder;
 use Carbon\CarbonImmutable;
 use Cn\TailwindMerge;
 use Illuminate\Console\Application as Artisan;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Events\ScheduledBackgroundTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
@@ -93,6 +96,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(Menus::class);
         $this->app->singleton(ImageSizes::class);
         $this->app->singleton(PageTemplates::class);
+        $this->app->singleton(SiteHealth::class);
         $this->app->scoped(SettingCache::class);
 
         if ($this->app->runningInConsole()) {
@@ -141,6 +145,8 @@ class AppServiceProvider extends ServiceProvider
         ImageSizesFacade::register('large', ['width' => 1536, 'height' => 1536], 'core');
 
         SettingsFacade::register('general', General::config(), 'core');
+
+        CoreChecks::register();
 
         Blade::directive('action', fn (string $expression): string => "<?php \\App\\Facades\\Action::run($expression); ?>");
         Blade::directive('filter', fn (string $expression): string => "<?php echo \\App\\Facades\\Filter::apply($expression); ?>");
@@ -255,10 +261,16 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Record the last run of every task of the site's schedule.
+     * Record the last run of every task of the site's schedule, and of the scheduler itself.
      */
     protected function recordScheduledTasks(): void
     {
+        // Only the scheduler resolves the schedule, as building it for every command would boot every package's tasks.
+        Event::listen(function (CommandStarting $event): void {
+            if ($event->command === 'schedule:run') {
+                app(Scheduler::class)->recordHeartbeat();
+            }
+        });
         Event::listen(ScheduledTaskStarting::class, [Scheduler::class, 'recordStarting']);
         Event::listen(ScheduledTaskFinished::class, [Scheduler::class, 'recordFinished']);
         Event::listen(ScheduledBackgroundTaskFinished::class, [Scheduler::class, 'recordBackgroundFinished']);
