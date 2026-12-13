@@ -75,6 +75,14 @@ test('the dashboard sums up the site\'s health, listing the issues to look at fi
         ->assertDontSeeText('Your site uses HTTPS');
 });
 
+test('the dashboard shows the card right away, unless async checks would hold it up', function () {
+    get(route('dashboard.home'))->assertSeeText('Feeds cannot be imported')->assertDontSeeText('Checking the site…');
+
+    SiteHealthFacade::register('license', ['async' => true, 'check' => fn (): Result => Result::critical('The license expired')], 'plugins/example');
+
+    get(route('dashboard.home'))->assertSeeText('Checking the site…')->assertDontSeeText('Feeds cannot be imported');
+});
+
 test('the dashboard tells when every check passed', function () {
     $health = new SiteHealth(app());
     $health->register('https', ['check' => fn (): Result => Result::good('Your site uses HTTPS')], 'core');

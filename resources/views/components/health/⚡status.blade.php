@@ -9,7 +9,8 @@ use Livewire\Attributes\Lazy;
 use Livewire\Component;
 
 /**
- * The card of the dashboard summing up the health of the site, listing the issues to look at first.
+ * The card of the dashboard summing up the health of the site, listing the issues to look at first. Lazy, as async checks
+ * would hold up the page, which the dashboard turns off while there are none.
  */
 new #[Lazy] class extends Component
 {

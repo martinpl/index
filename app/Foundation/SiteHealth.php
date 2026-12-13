@@ -101,6 +101,14 @@ class SiteHealth
     }
 
     /**
+     * Whether a check is async, so showing the results means waiting for it.
+     */
+    public function hasAsyncChecks(): bool
+    {
+        return collect($this->checks)->contains('async', true);
+    }
+
+    /**
      * @return Collection<string, Check>
      */
     public function list(): Collection
