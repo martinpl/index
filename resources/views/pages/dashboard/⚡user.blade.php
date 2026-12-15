@@ -122,10 +122,16 @@ new class extends Component
 };
 ?>
 
-<form wire:submit="save" class="w-full">
-    <x-schema :$schema :$values>
-        <div>
-            <x-ui.button type="submit">{{ $record ? __('Update') : __('Add User') }}</x-ui.button>
-        </div>
-    </x-schema>
-</form>
+<div class="flex w-full flex-col gap-12">
+    <form wire:submit="save">
+        <x-schema :$schema :$values>
+            <div>
+                <x-ui.button type="submit">{{ $record ? __('Update') : __('Add User') }}</x-ui.button>
+            </div>
+        </x-schema>
+    </form>
+
+    @if ($record)
+        <livewire:pages::dashboard.user-api-tokens :user="$record" />
+    @endif
+</div>

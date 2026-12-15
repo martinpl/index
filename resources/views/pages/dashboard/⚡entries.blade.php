@@ -138,8 +138,8 @@ new class extends Component
             Action::make('view')
                 ->label(__('View'))
                 ->icon('lucide-external-link')
-                ->visible(fn (Entry $entry): bool => $entry->exists && $entry->status === EntryStatus::Publish->value)
-                ->url(fn (Entry $entry): string => $entry->url()),
+                ->visible(fn (Entry $entry): bool => filled($entry->url()))
+                ->url(fn (Entry $entry): ?string => $entry->url()),
         ], $this->type);
     }
 

@@ -203,8 +203,10 @@ class Page extends Entry
             : route('dashboard.entries.create', ['type' => static::$type, 'from' => $this->templateRole]);
     }
 
-    public function url(): string
+    public function url(): ?string
     {
-        return $this->role() === 'home' ? url('/') : parent::url();
+        $url = parent::url();
+
+        return $url && $this->role() === 'home' ? url('/') : $url;
     }
 }

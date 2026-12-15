@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 
@@ -100,6 +101,28 @@ class File extends Entry
             'editor' => 'pages::dashboard.files',
             'menu_position' => 20,
         ];
+    }
+
+    /**
+     * Describe files in the JSON API by their type, size and alternative text, giving images the `img` tag `@image` renders as
+     * their content, or the URLs and dimensions of their sizes when the request asks for them with `content=structure`.
+     */
+    public static function registered(): void
+    {
+        Filter::add('api.entry.'.static::$type, fn (array $data, File $file, Request $request): array => [
+            ...$data,
+            'content' => match (true) {
+                $request->query('content') === 'structure' => $file->sizes(),
+                $file->isImage() => $file->img()->toHtml(),
+                default => null,
+            },
+            'mime_type' => $file->mimeType(),
+            'file_type' => $file->fileType(),
+            'file_size' => $file->fileSize(),
+            'width' => $file->width(),
+            'height' => $file->height(),
+            'alt' => $file->alt(),
+        ]);
     }
 
     protected static function booted(): void
@@ -242,12 +265,13 @@ class File extends Entry
     }
 
     /**
-     * The sizes the image was resized to, keyed by the registered image size, with the signature of the size it was resized for and,
-     * unless the image is not larger than the size, the `path`, `width` and `height` of the resized image.
+     * The sizes the image was resized to, as `recordSizes` records them, keyed by the registered image size, with the signature
+     * of the size it was resized for and, unless the image is not larger than the size, the `path`, `width` and `height` of the
+     * resized image. See `sizes` for their URLs.
      *
      * @return array<string, array{signature: string}|array{signature: string, path: string, width: int, height: int}>
      */
-    public function sizes(): array
+    public function recordedSizes(): array
     {
         return $this->getMeta('metadata', [])['sizes'] ?? [];
     }
@@ -273,7 +297,7 @@ class File extends Entry
             return [];
         }
 
-        $sizes = $this->sizes();
+        $sizes = $this->recordedSizes();
 
         return array_keys(array_filter(
             ImageSizes::list()->all(),
@@ -360,7 +384,7 @@ class File extends Entry
         $width = $this->width();
         $height = $this->height();
 
-        if (! $width || ! $height || ! isset($this->resizedImages()[$size]) || ! $area = ImageSizes::cropArea($size, $width, $height, $focus)) {
+        if (! $width || ! $height || ! isset($this->sizes()[$size]) || ! $area = ImageSizes::cropArea($size, $width, $height, $focus)) {
             return $focus;
         }
 
@@ -397,7 +421,7 @@ class File extends Entry
     {
         // Read again, as the image may be resized meanwhile, like in the browser and on the server.
         $this->unsetRelation('meta');
-        $sizes = $this->sizes();
+        $sizes = $this->recordedSizes();
 
         foreach ($resized as $key => $size) {
             $previous = $sizes[$key]['path'] ?? null;
@@ -413,6 +437,24 @@ class File extends Entry
     }
 
     /**
+     * The URL and dimensions of the images the image was resized to, keyed by their size.
+     *
+     * @return array<string, array{url: string, width: int, height: int}>
+     */
+    public function sizes(): array
+    {
+        $images = [];
+
+        foreach ($this->recordedSizes() as $size => $resized) {
+            if (isset($resized['path'])) {
+                $images[$size] = ['url' => Storage::disk(self::DISK)->url($resized['path']), 'width' => $resized['width'], 'height' => $resized['height']];
+            }
+        }
+
+        return $images;
+    }
+
+    /**
      * The URL and dimensions of the image resized to the given image size, `large` by default, or of the original image for the `full` size,
      * the sizes the image is not larger than, and the sizes it is not resized to yet, which it is resized to in the background.
      *
@@ -422,7 +464,7 @@ class File extends Entry
     {
         $this->generateMissingSizes();
 
-        return $this->resizedImages()[$size] ?? ['url' => $this->url(), 'width' => $this->width(), 'height' => $this->height()];
+        return $this->sizes()[$size] ?? ['url' => $this->url(), 'width' => $this->width(), 'height' => $this->height()];
     }
 
     /**
@@ -500,7 +542,7 @@ class File extends Entry
             return null;
         }
 
-        $candidates = collect($this->resizedImages())
+        $candidates = collect($this->sizes())
             ->push(['url' => $this->url(), 'width' => $this->width(), 'height' => $this->height()])
             ->filter(fn (array $candidate): bool => $candidate['width'] && $candidate['height'] && $this->hasSameRatio($candidate, $image))
             ->sortBy('width')
@@ -509,24 +551,6 @@ class File extends Entry
         return $candidates->count() > 1
             ? $candidates->map(fn (array $candidate): string => "{$candidate['url']} {$candidate['width']}w")->implode(', ')
             : null;
-    }
-
-    /**
-     * The URL and dimensions of the images the image was resized to, keyed by their size.
-     *
-     * @return array<string, array{url: string, width: int, height: int}>
-     */
-    protected function resizedImages(): array
-    {
-        $images = [];
-
-        foreach ($this->sizes() as $size => $resized) {
-            if (isset($resized['path'])) {
-                $images[$size] = ['url' => Storage::disk(self::DISK)->url($resized['path']), 'width' => $resized['width'], 'height' => $resized['height']];
-            }
-        }
-
-        return $images;
     }
 
     /**

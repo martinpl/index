@@ -35,7 +35,7 @@ test('resizes uploaded images to the registered sizes beside them, keeping their
     $file = app(StoreFile::class)(UploadedFile::fake()->image('beach.png', 1000, 800));
 
     $directory = 'files/'.now()->format('Y/m').'/sizes/beach.png';
-    expect($file->sizes())->toBe([
+    expect($file->recordedSizes())->toBe([
         'thumbnail' => ['signature' => '300x300-crop', 'path' => "$directory/thumbnail-300x300.png", 'width' => 300, 'height' => 300],
         'medium' => ['signature' => '768x768', 'path' => "$directory/medium-768x614.png", 'width' => 768, 'height' => 614],
         'large' => ['signature' => '1536x1536'],
@@ -50,21 +50,21 @@ test('turns photos the way their EXIF orientation shows them', function () {
     $file = app(StoreFile::class)(jpegWithOrientation(400, 200, 6));
 
     expect([$file->width(), $file->height()])->toBe([200, 400])
-        ->and(getimagesizefromstring(Storage::disk('public')->get($file->sizes()['thumbnail']['path'])))->toMatchArray([0 => 200, 1 => 300]);
+        ->and(getimagesizefromstring(Storage::disk('public')->get($file->recordedSizes()['thumbnail']['path'])))->toMatchArray([0 => 200, 1 => 300]);
 });
 
 test('resizes images again to the sizes that changed, deleting the images resized before', function () {
     Storage::fake('public');
     $file = app(StoreFile::class)(UploadedFile::fake()->image('beach.jpg', 1000, 800));
-    $previous = $file->sizes()['medium']['path'];
+    $previous = $file->recordedSizes()['medium']['path'];
     ImageSizes::swap(new ImageSizesRegistry);
     ImageSizes::register('thumbnail', ['width' => 300, 'height' => 300, 'crop' => true], 'core');
     ImageSizes::register('medium', ['width' => 500], 'core');
 
     GenerateImageSizes::dispatch($file);
 
-    $sizes = File::find($file->id)->sizes();
-    expect($sizes['thumbnail'])->toBe($file->sizes()['thumbnail'])
+    $sizes = File::find($file->id)->recordedSizes();
+    expect($sizes['thumbnail'])->toBe($file->recordedSizes()['thumbnail'])
         ->and($sizes['medium'])->toMatchArray(['signature' => '500x0', 'width' => 500, 'height' => 400]);
     Storage::disk('public')->assertMissing($previous);
     Storage::disk('public')->assertExists($sizes['medium']['path']);
@@ -77,7 +77,7 @@ test('records the sizes of images that cannot be decoded without resized images,
 
     GenerateImageSizes::dispatch($file);
 
-    expect(File::find($file->id)->sizes())->toBe([
+    expect(File::find($file->id)->recordedSizes())->toBe([
         'thumbnail' => ['signature' => '300x300-crop'],
         'medium' => ['signature' => '768x768'],
         'large' => ['signature' => '1536x1536'],
@@ -100,7 +100,7 @@ test('resizes GIFs keeping their animation', function () {
 
     $file = app(StoreFile::class)(new UploadedFile($path, 'dance.gif', test: true));
 
-    $medium = Storage::disk('public')->get($file->sizes()['medium']['path']);
+    $medium = Storage::disk('public')->get($file->recordedSizes()['medium']['path']);
     expect(getimagesizefromstring($medium))->toMatchArray([0 => 768, 1 => 614, 'mime' => 'image/gif'])
         ->and(Splitter::create(Decoder::decode($medium))->split()->frames())->toHaveCount(2);
 });
@@ -124,11 +124,11 @@ test('crops the cropped sizes again around the focus point of the image, keeping
     $path = tempnam(sys_get_temp_dir(), 'png');
     imagepng($image, $path);
     $file = app(StoreFile::class)(new UploadedFile($path, 'flag.png', test: true));
-    [$thumbnail, $medium] = [$file->sizes()['thumbnail'], $file->sizes()['medium']];
+    [$thumbnail, $medium] = [$file->recordedSizes()['thumbnail'], $file->recordedSizes()['medium']];
 
     $file->setFocus(0, 50);
 
-    $sizes = File::find($file->id)->sizes();
+    $sizes = File::find($file->id)->recordedSizes();
     expect($sizes['thumbnail'])->toBe(['signature' => '300x300-crop@0,50', 'path' => $file->sizesDirectory().'/thumbnail-300x300-0-50.png', 'width' => 300, 'height' => 300])
         ->and($sizes['medium'])->toBe($medium);
     $cropped = imagecreatefromstring(Storage::disk('public')->get($sizes['thumbnail']['path']));

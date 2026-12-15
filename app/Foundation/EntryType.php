@@ -16,9 +16,11 @@ class EntryType extends Type
      * The `can` ability allows managing the entries of the type, which the dashboard lists and edits with the
      * `listing` and `editor` Livewire page components, like the file library. The dashboard menu links to the listing
      * at its top level, or under the item keyed by `menu_parent`, like `appearance` for layouts, at `menu_position`, entry types
-     * of the same position by key.
+     * of the same position by key. Without `api`, the JSON API leaves the entries of the type out. It writes the entries of
+     * the others with the fields of the entry editor, unless they have routes of their own, like files and menus, whose content
+     * is not made of blocks, which their models show in the API through the `api.entry.{type}` filter.
      *
-     * @param  array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string, menu_parent?: string, menu_position?: int, model?: class-string<Entry>}  $config
+     * @param  array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string, menu_parent?: string, menu_position?: int, api?: bool, model?: class-string<Entry>}  $config
      */
     protected function attributes(string $key, array $config): array
     {
@@ -31,6 +33,7 @@ class EntryType extends Type
             'editor' => $config['editor'] ?? 'pages::dashboard.entry',
             'menu_parent' => $config['menu_parent'] ?? null,
             'menu_position' => $config['menu_position'] ?? 10,
+            'api' => $config['api'] ?? true,
         ];
     }
 

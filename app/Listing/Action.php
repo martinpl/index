@@ -33,7 +33,7 @@ class Action
     protected ?Closure $visible = null;
 
     /**
-     * @var (Closure(mixed): string)|null
+     * @var (Closure(mixed): ?string)|null
      */
     protected ?Closure $url = null;
 
@@ -162,7 +162,7 @@ class Action
      * Link the action to a URL instead of handling it, or, when it is handled too, to open it in a new tab or window, like with
      * a middle click, while a plain click handles it.
      *
-     * @param  Closure(mixed): string  $url
+     * @param  Closure(mixed): ?string  $url
      */
     public function url(Closure $url): static
     {

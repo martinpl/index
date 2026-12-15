@@ -106,3 +106,10 @@ test('changes the password and unverifies a changed email address', function () 
         ->and($user->hasVerifiedEmail())->toBeFalse()
         ->and(Hash::check('new-password', $user->password))->toBeTrue();
 });
+
+test('shows the API tokens of an edited user', function () {
+    $user = User::factory()->create();
+
+    Livewire::test('pages::dashboard.user')->assertDontSeeLivewire('pages::dashboard.user-api-tokens');
+    Livewire::test('pages::dashboard.user', ['user' => (string) $user->id])->assertSeeLivewire('pages::dashboard.user-api-tokens');
+});

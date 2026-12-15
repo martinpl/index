@@ -37,6 +37,7 @@ test('registers an entry type from a class', function () {
         'editor' => 'pages::dashboard.entry',
         'menu_parent' => null,
         'menu_position' => 10,
+        'api' => true,
         'model' => Product::class,
         'owner' => 'core',
     ]);

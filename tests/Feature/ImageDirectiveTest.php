@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Storage;
 test('renders the image resized to the size with the srcset of its sizes of the same aspect ratio', function () {
     Storage::fake('public');
     $file = app(StoreFile::class)(UploadedFile::fake()->image('beach.jpg', 1600, 1200), ['alt' => 'A sandy beach']);
-    [$medium, $large] = [Storage::disk('public')->url($file->sizes()['medium']['path']), Storage::disk('public')->url($file->sizes()['large']['path'])];
+    [$medium, $large] = [Storage::disk('public')->url($file->recordedSizes()['medium']['path']), Storage::disk('public')->url($file->recordedSizes()['large']['path'])];
 
     $html = Blade::render("@image(\$file, 'medium')", ['file' => $file]);
 
@@ -28,7 +28,7 @@ test('renders the large size by default, without the sizes when told not to rend
 
     $html = Blade::render("@image(\$file, attributes: ['srcset' => false])", ['file' => $file]);
 
-    expect($html)->toBe('<img src="'.Storage::disk('public')->url($file->sizes()['large']['path']).'" width="1536" height="1152" loading="lazy" decoding="async" alt="" />');
+    expect($html)->toBe('<img src="'.Storage::disk('public')->url($file->recordedSizes()['large']['path']).'" width="1536" height="1152" loading="lazy" decoding="async" alt="" />');
 });
 
 test('renders cropped sizes without a srcset when no other size has their aspect ratio', function () {
@@ -37,7 +37,7 @@ test('renders cropped sizes without a srcset when no other size has their aspect
 
     $html = Blade::render("@image(\$file, 'thumbnail')", ['file' => $file]);
 
-    expect($html)->toBe('<img src="'.Storage::disk('public')->url($file->sizes()['thumbnail']['path']).'" width="300" height="300" loading="lazy" decoding="async" alt="" />');
+    expect($html)->toBe('<img src="'.Storage::disk('public')->url($file->recordedSizes()['thumbnail']['path']).'" width="300" height="300" loading="lazy" decoding="async" alt="" />');
 });
 
 test('replaces the attributes of the image with the given ones, escaping them', function () {

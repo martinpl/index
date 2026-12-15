@@ -34,6 +34,7 @@ test('registers a term type from a class', function () {
         'hierarchical' => false,
         'can' => 'entries.manage',
         'ui' => true,
+        'api' => true,
         'model' => Genre::class,
         'owner' => 'core',
     ]);

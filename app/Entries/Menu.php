@@ -3,12 +3,14 @@
 namespace App\Entries;
 
 use App\Enums\EntryStatus;
+use App\Facades\Filter;
 use App\Facades\Menus;
 use App\Models\Entry;
 use App\Rules\SafeUrl;
 use Database\Factories\MenuFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 /**
@@ -58,6 +60,18 @@ class Menu extends Entry
             'menu_parent' => 'appearance',
             'menu_position' => 5,
         ];
+    }
+
+    /**
+     * Give menus in the JSON API their items as the site shows them, or as the menu stores them when the request asks for
+     * them with `content=structure`.
+     */
+    public static function registered(): void
+    {
+        Filter::add('api.entry.'.static::$type, fn (array $data, Menu $menu, Request $request): array => [
+            ...$data,
+            'content' => $request->query('content') === 'structure' ? $menu->content ?? [] : $menu->items(),
+        ]);
     }
 
     protected static function booted(): void
@@ -150,11 +164,11 @@ class Menu extends Entry
             $label = is_string($item['label'] ?? null) && filled($item['label']) ? $item['label'] : null;
 
             if (array_key_exists('entry', $item)) {
-                if (! $entry = $entries[(int) $item['entry']] ?? null) {
+                if (! ($entry = $entries[(int) $item['entry']] ?? null) || is_null($url = $entry->url())) {
                     continue;
                 }
 
-                [$label, $url] = [$label ?? $entry->name, $entry->url()];
+                $label ??= $entry->name;
             } else {
                 $url = $item['url'] ?? null;
 

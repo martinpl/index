@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\SaveEntry;
 use App\Blocks\WithBlocks;
 use App\Enums\EntryStatus;
 use App\Facades\BlockType;
@@ -76,7 +77,7 @@ new class extends Component
     /**
      * Validate and store the entry, going on to edit it when it was just added.
      */
-    public function save(): void
+    public function save(SaveEntry $saveEntry): void
     {
         $form = $this->form();
 
@@ -92,14 +93,16 @@ new class extends Component
             throw $exception;
         }
 
-        $attributes = ['name' => $this->name, ...$form->cast($this->values), 'content' => $this->castBlocks()];
+        $entry = $saveEntry($this->record ?? new ($this->model())(['type' => $this->type, 'user_id' => Auth::id(), 'owner' => 'core']), [
+            'name' => $this->name,
+            ...$form->cast($this->values),
+            'blocks' => $this->blocks,
+            'terms' => $this->termTypes()->map(fn (array $termType): array => array_map(intval(...), $this->terms[$termType['key']] ?? []))->all(),
+            'metaboxes' => $this->metaboxKeys()->mapWithKeys(fn (string $key): array => [$key => $this->metaboxes[$key] ?? []])->all(),
+        ]);
         $typeName = __(EntryType::get($this->type)['name']);
 
         if ($this->record) {
-            $this->record->update($attributes);
-            $this->syncTerms($this->record);
-            $this->saveMetaboxes($this->record);
-
             $this->fillValues($this->record->only(['slug', 'status']));
             $this->fillBlocks($this->record->content);
             $this->fillTerms();
@@ -109,10 +112,6 @@ new class extends Component
 
             return;
         }
-
-        $entry = $this->model()::create([...$attributes, 'type' => $this->type, 'user_id' => Auth::id(), 'owner' => 'core']);
-        $this->syncTerms($entry);
-        $this->saveMetaboxes($entry);
 
         $this->dispatch('toast', type: 'success', title: __(':type added.', ['type' => $typeName]));
 
@@ -184,19 +183,6 @@ new class extends Component
     }
 
     /**
-     * Replace the terms of the entry's term types with the chosen ones, keeping its terms of other types.
-     */
-    protected function syncTerms(Entry $entry): void
-    {
-        $keys = $this->termTypes()->keys();
-
-        $entry->terms()->sync(
-            $entry->terms()->whereNotIn('type', $keys)->pluck('id')
-                ->merge(collect($this->terms)->only($keys)->flatten()->map(fn (string $id): int => (int) $id))
-        );
-    }
-
-    /**
      * The keys of the metaboxes the editor shows that have a schema.
      *
      * @return Collection<int, string>
@@ -233,16 +219,6 @@ new class extends Component
     protected function metaboxValidationAttributes(): array
     {
         return $this->metaboxKeys()->flatMap(fn (string $key): array => Metabox::form($key)->getValidationAttributes("metaboxes.$key"))->all();
-    }
-
-    /**
-     * Store the values of the metaboxes the editor shows as meta of the entry.
-     */
-    protected function saveMetaboxes(Entry $entry): void
-    {
-        foreach ($this->metaboxKeys() as $key) {
-            Metabox::save($key, $entry, $this->metaboxes[$key] ?? []);
-        }
     }
 
     /**
@@ -288,8 +264,8 @@ new class extends Component
                 <x-ui.field-error :messages="$errors->get('name')" />
             </x-ui.field>
             <div class="flex shrink-0 gap-2">
-                @if ($record?->status === \App\Enums\EntryStatus::Publish->value)
-                    <x-ui.button :href="$record->url()" variant="outline" size="sm" target="_blank">
+                @if ($url = $record?->url())
+                    <x-ui.button :href="$url" variant="outline" size="sm" target="_blank">
                         <x-lucide-external-link />
                         {{ __('View') }}
                     </x-ui.button>

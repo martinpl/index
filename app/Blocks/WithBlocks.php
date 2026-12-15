@@ -160,14 +160,6 @@ trait WithBlocks
     }
 
     /**
-     * The blocks with their data cast by the fields of their type, without any value no field holds.
-     */
-    protected function castBlocks(): BlockCollection
-    {
-        return new BlockCollection(array_map(BlockType::make(...), $this->blocks));
-    }
-
-    /**
      * The block types the editor offers, every registered one unless the component offers fewer.
      *
      * @return Collection<string, array{key: string, name: string, icon: string, description: string|null, entry_types: list<string>|null, class: class-string<Block>, owner: string}>

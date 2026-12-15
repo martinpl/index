@@ -149,7 +149,7 @@ test('replaces the file of an entry with the upload under a URL of its own, keep
         ->and($file->focus())->toBe(['x' => 30, 'y' => 20])
         ->and($file->folder()->is($folder))->toBeTrue()
         ->and($file->missingSizes())->toBe([])
-        ->and(collect($file->sizes())->pluck('path')->filter()->all())->each->toStartWith($file->sizesDirectory().'/');
+        ->and(collect($file->recordedSizes())->pluck('path')->filter()->all())->each->toStartWith($file->sizesDirectory().'/');
     Storage::disk('public')->assertMissing(['files/2026/11/beach.jpg', $previousSizes]);
     Storage::disk('public')->assertExists($file->filePath());
 });

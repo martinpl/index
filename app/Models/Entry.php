@@ -69,6 +69,15 @@ class Entry extends Model
         ];
     }
 
+    /**
+     * Determine if the content of the entry is made of blocks, unlike the content of entry types storing something else in it,
+     * like the path of a file or the items of a menu.
+     */
+    public function hasBlocks(): bool
+    {
+        return ($this->getCasts()['content'] ?? null) === AsBlocks::class;
+    }
+
     protected static function booting(): void
     {
         // Registered before the traits boot, so `HasSlug` makes the slug unique within the type.
@@ -193,9 +202,12 @@ class Entry extends Model
         return app()->bound(self::class) ? app(self::class) : null;
     }
 
-    public function url(): string
+    /**
+     * The URL the entry is shown at, while entries the site does not show, like drafts and internal ones, have none.
+     */
+    public function url(): ?string
     {
-        return url($this->path());
+        return $this->exists && $this->status === EntryStatus::Publish->value ? url($this->path()) : null;
     }
 
     public function path(): string

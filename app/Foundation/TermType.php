@@ -14,7 +14,7 @@ class TermType extends Type
     protected string $label = 'Term type';
 
     /**
-     * @param  array{name?: string, entry_types?: list<string>, hierarchical?: bool, can?: string, ui?: bool, model?: class-string<Term>}  $config  Terms of a `hierarchical` type may have a parent, like categories. The `can` ability allows managing the terms of the type. Without `ui`, the dashboard has no page, menu item or metabox for the terms, like file folders, which the file library manages itself.
+     * @param  array{name?: string, entry_types?: list<string>, hierarchical?: bool, can?: string, ui?: bool, api?: bool, model?: class-string<Term>}  $config  Terms of a `hierarchical` type may have a parent, like categories. The `can` ability allows managing the terms of the type. Without `ui`, the dashboard has no page, menu item or metabox for the terms, like file folders, which the file library manages itself. Without `api`, the JSON API leaves the terms out.
      */
     protected function attributes(string $key, array $config): array
     {
@@ -24,6 +24,7 @@ class TermType extends Type
             'hierarchical' => $config['hierarchical'] ?? false,
             'can' => $config['can'] ?? 'entries.manage',
             'ui' => $config['ui'] ?? true,
+            'api' => $config['api'] ?? true,
         ];
     }
 

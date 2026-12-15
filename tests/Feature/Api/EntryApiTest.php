@@ -1,0 +1,301 @@
+<?php
+
+use App\Entries\Section;
+use App\Enums\EntryStatus;
+use App\Facades\EntryType;
+use App\Facades\Filter;
+use App\Facades\TermType;
+use App\Models\Entry;
+use App\Models\Site;
+use App\Models\Term;
+use App\Models\User;
+use Laravel\Sanctum\Sanctum;
+
+use function Pest\Laravel\assertDatabaseHas;
+use function Pest\Laravel\assertDatabaseMissing;
+use function Pest\Laravel\deleteJson;
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\patchJson;
+use function Pest\Laravel\postJson;
+
+class ApiNote extends Entry
+{
+    public static string $type = 'note';
+
+    protected function casts(): array
+    {
+        return [...parent::casts(), 'content' => 'json'];
+    }
+}
+
+beforeEach(function (): void {
+    EntryType::register('post', [], 'core');
+    TermType::register('category', ['entry_types' => ['post']], 'core');
+    TermType::register('tag', ['entry_types' => ['post']], 'core');
+});
+
+function actingAsManager(): User
+{
+    return Sanctum::actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage']));
+}
+
+test('lists the published entries of the type to users with a token, latest first', function () {
+    Sanctum::actingAs(User::factory()->create());
+    $older = Entry::factory()->published()->create(['type' => 'post', 'date' => now()->subDay()]);
+    $newer = Entry::factory()->published()->create(['type' => 'post', 'content' => 'Hello there.']);
+    Entry::factory()->create(['type' => 'post', 'status' => EntryStatus::Draft]);
+    Entry::factory()->published()->create(['type' => 'page']);
+
+    getJson(route('api.entries.index', 'post'))
+        ->assertOk()
+        ->assertJsonPath('data.*.id', [$newer->id, $older->id])
+        ->assertJsonPath('data.0.content', $newer->content->toHtml())
+        ->assertJsonPath('data.0.url', $newer->url())
+        ->assertJsonMissingPath('data.0.path')
+        ->assertJsonPath('meta.total', 2);
+});
+
+test('filters the entries by slug, parent and term', function () {
+    Sanctum::actingAs(User::factory()->create());
+    $parent = Entry::factory()->published()->create(['type' => 'post', 'slug' => 'news']);
+    $child = Entry::factory()->published()->create(['type' => 'post', 'parent_id' => $parent->id]);
+    $category = Term::factory()->create(['type' => 'category']);
+    $categorized = Entry::factory()->published()->create(['type' => 'post']);
+    $categorized->terms()->attach($category);
+
+    getJson(route('api.entries.index', ['post', 'slug' => 'news']))->assertJsonPath('data.*.id', [$parent->id]);
+    getJson(route('api.entries.index', ['post', 'parent' => $parent->id]))->assertJsonPath('data.*.id', [$child->id]);
+    getJson(route('api.entries.index', ['post', 'term' => $category->id]))
+        ->assertJsonPath('data.*.id', [$categorized->id])
+        ->assertJsonPath('data.0.terms.0.slug', $category->slug);
+});
+
+test('shows a published entry with the HTML of its content, or its blocks when asked for', function () {
+    Sanctum::actingAs(User::factory()->create());
+    $entry = Entry::factory()->published()->create(['type' => 'post', 'content' => 'Hello there.']);
+    $draft = Entry::factory()->create(['type' => 'post', 'status' => EntryStatus::Draft]);
+
+    getJson(route('api.entries.show', ['post', $entry]))
+        ->assertOk()
+        ->assertJsonPath('data.name', $entry->name)
+        ->assertJsonPath('data.content', $entry->content->toHtml());
+
+    getJson(route('api.entries.show', ['post', $entry, 'content' => 'structure']))
+        ->assertJsonPath('data.content.0.type', 'paragraph')
+        ->assertJsonPath('data.content.0.data', ['text' => 'Hello there.']);
+    getJson(route('api.entries.index', ['post', 'content' => 'structure']))->assertJsonPath('data.0.content.0.type', 'paragraph');
+    getJson(route('api.entries.show', ['post', $entry, 'content' => 'raw']))->assertJsonValidationErrors('content');
+
+    getJson(route('api.entries.show', ['post', $draft]))->assertNotFound();
+    getJson(route('api.entries.show', ['page', $entry]))->assertNotFound();
+});
+
+test('hides unknown and internal entry types, and entries of other statuses, from users who may not manage them', function () {
+    Sanctum::actingAs(User::factory()->create());
+    Section::factory()->create();
+
+    getJson(route('api.entries.index', 'missing'))->assertNotFound();
+    getJson(route('api.entries.index', Section::$type))->assertNotFound();
+    getJson(route('api.entries.index', ['post', 'status' => 'draft']))->assertUnprocessable()->assertJsonValidationErrors('status');
+});
+
+test('lists the entries of any status but trashed ones to users who may manage the type', function () {
+    actingAsManager();
+    $published = Entry::factory()->published()->create(['type' => 'post']);
+    $draft = Entry::factory()->create(['type' => 'post', 'status' => EntryStatus::Draft, 'date' => now()->addMinute()]);
+    $trashed = Entry::factory()->create(['type' => 'post', 'status' => EntryStatus::Trash]);
+    $section = Section::factory()->create();
+
+    getJson(route('api.entries.index', 'post'))->assertJsonPath('data.*.id', [$draft->id, $published->id]);
+    getJson(route('api.entries.index', ['post', 'status' => 'trash']))->assertJsonPath('data.*.id', [$trashed->id]);
+    getJson(route('api.entries.show', ['post', $draft]))->assertOk()->assertJsonPath('data.status', 'draft')->assertJsonPath('data.url', null);
+    getJson(route('api.entries.index', Section::$type))
+        ->assertJsonPath('data.*.id', [$section->id])
+        ->assertJsonPath('data.0.url', null);
+});
+
+test('requires a valid token', function () {
+    $entry = Entry::factory()->published()->create(['type' => 'post']);
+
+    getJson(route('api.entries.index', 'post'))->assertUnauthorized();
+    getJson(route('api.entries.show', ['post', $entry]))->assertUnauthorized();
+    postJson(route('api.entries.store', 'post'), ['name' => 'Hello'])->assertUnauthorized();
+    patchJson(route('api.entries.update', ['post', $entry]), ['name' => 'Hello'])->assertUnauthorized();
+    deleteJson(route('api.entries.destroy', ['post', $entry]))->assertUnauthorized();
+    postJson(route('api.entries.store', 'post'), ['name' => 'Hello'], ['Authorization' => 'Bearer 1|invalid'])->assertUnauthorized();
+
+    assertDatabaseMissing('entries', ['name' => 'Hello']);
+});
+
+test('requires the ability of the entry type to add, update or delete entries', function () {
+    EntryType::register('product', ['can' => 'entries.product.manage'], 'core');
+    actingAsManager();
+    $entry = Entry::factory()->create(['type' => 'product']);
+
+    postJson(route('api.entries.store', 'product'), ['name' => 'Hello'])->assertForbidden();
+    patchJson(route('api.entries.update', ['product', $entry]), ['name' => 'Hello'])->assertForbidden();
+    deleteJson(route('api.entries.destroy', ['product', $entry]))->assertForbidden();
+});
+
+test('adds an entry with its blocks, terms and metabox values, authored by the user of the token', function () {
+    $user = tap(User::factory()->create())->grantAbilities(['entries.manage']);
+    $token = $user->createToken('test')->plainTextToken;
+    $category = Term::factory()->create(['type' => 'category']);
+    $other = User::factory()->create();
+
+    $response = postJson(route('api.entries.store', 'post'), [
+        'name' => 'Hello world',
+        'status' => 'publish',
+        'blocks' => [
+            ['type' => 'heading', 'data' => ['text' => 'Welcome', 'level' => 'h2']],
+            ['type' => 'paragraph', 'data' => ['text' => 'We build Index.']],
+        ],
+        'terms' => ['category' => [$category->id]],
+        'metaboxes' => ['excerpt' => ['excerpt' => 'A short summary.']],
+        'user_id' => $other->id,
+        'owner' => 'plugins/evil',
+    ], ['Authorization' => "Bearer $token"]);
+
+    $entry = Entry::whereType('post')->sole();
+
+    $response->assertCreated()
+        ->assertJsonPath('data.id', $entry->id)
+        ->assertJsonPath('data.excerpt', 'A short summary.');
+
+    expect($entry)
+        ->name->toBe('Hello world')
+        ->slug->toBe('hello-world')
+        ->user_id->toBe($user->id)
+        ->owner->toBe('core')
+        ->and($entry->content->map->type()->all())->toBe(['heading', 'paragraph'])
+        ->and($entry->content->last()->data)->toBe(['text' => 'We build Index.'])
+        ->and($entry->terms->modelKeys())->toBe([$category->id])
+        ->and($entry->excerpt())->toBe('A short summary.');
+});
+
+test('validates the name, slug, status, blocks, terms and metaboxes like the entry editor', function () {
+    actingAsManager();
+    Entry::factory()->create(['type' => 'post', 'slug' => 'taken']);
+    $tag = Term::factory()->create(['type' => 'tag']);
+
+    postJson(route('api.entries.store', 'post'), [
+        'slug' => 'taken',
+        'status' => 'trash',
+        'blocks' => [
+            ['type' => 'heading', 'data' => ['text' => str_repeat('a', 256)]],
+            ['type' => 'content'],
+            ['data' => []],
+        ],
+        'terms' => ['category' => [$tag->id], 'unknown' => [1]],
+        'metaboxes' => ['missing' => []],
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors([
+            'name' => 'The title field is required.',
+            'slug' => 'The slug has already been taken.',
+            'status' => 'The selected status is invalid.',
+            'blocks.0.data.text',
+            'blocks.1.type' => 'The selected blocks.1.type is invalid.',
+            'blocks.2.type' => 'The blocks.2.type field is required.',
+            'terms',
+            'terms.category.0' => 'The selected category is invalid.',
+            'metaboxes',
+        ]);
+
+    expect(Entry::withAnyStatus()->count())->toBe(1);
+});
+
+test('applies the rules plugins add through the entry rules filters', function () {
+    actingAsManager();
+    Filter::add('entry.post.rules', fn (array $rules): array => [...$rules, 'name' => [...$rules['name'], 'starts_with:Hello']]);
+
+    postJson(route('api.entries.store', 'post'), ['name' => 'Goodbye'])
+        ->assertJsonValidationErrors(['name' => 'The title field must start with one of the following: Hello.']);
+});
+
+test('updates only the given values of an entry', function () {
+    actingAsManager();
+    $entry = Entry::factory()->create(['type' => 'post', 'name' => 'Old', 'content' => 'Keep me.']);
+    $category = Term::factory()->create(['type' => 'category']);
+    $newCategory = Term::factory()->create(['type' => 'category']);
+    $tag = Term::factory()->create(['type' => 'tag']);
+    $entry->terms()->attach([$category->id, $tag->id]);
+    $entry->setMeta('excerpt', 'Keep this too.', 'core');
+
+    patchJson(route('api.entries.update', ['post', $entry]), ['name' => 'New', 'terms' => ['category' => [$newCategory->id]]])
+        ->assertOk()
+        ->assertJsonPath('data.name', 'New');
+
+    $entry->refresh();
+
+    expect($entry)
+        ->name->toBe('New')
+        ->status->toBe('draft')
+        ->and($entry->content->sole()->data)->toBe(['text' => 'Keep me.'])
+        ->and($entry->terms->modelKeys())->toEqualCanonicalizing([$newCategory->id, $tag->id])
+        ->and($entry->excerpt())->toBe('Keep this too.');
+});
+
+test('leaves out the entry types not in the API', function () {
+    EntryType::register('note', ['api' => false], 'core');
+    actingAsManager();
+    $note = Entry::factory()->published()->create(['type' => 'note']);
+
+    getJson(route('api.entries.index', 'note'))->assertNotFound();
+    getJson(route('api.entries.show', ['note', $note]))->assertNotFound();
+    postJson(route('api.entries.store', 'note'), ['name' => 'Hello'])->assertNotFound();
+    patchJson(route('api.entries.update', ['note', $note]), ['name' => 'Hello'])->assertNotFound();
+    deleteJson(route('api.entries.destroy', ['note', $note]))->assertNotFound();
+
+    assertDatabaseHas('entries', ['id' => $note->id, 'name' => $note->name]);
+});
+
+test('moves an entry to the trash, then deletes it permanently', function () {
+    actingAsManager();
+    $entry = Entry::factory()->published()->create(['type' => 'post']);
+    $other = Entry::factory()->published()->create(['type' => 'post']);
+
+    deleteJson(route('api.entries.destroy', ['post', $entry]))->assertOk()->assertJsonPath('data.status', 'trash');
+    assertDatabaseHas('entries', ['id' => $entry->id, 'status' => 'trash']);
+
+    deleteJson(route('api.entries.destroy', ['post', $entry]))->assertNoContent();
+    deleteJson(route('api.entries.destroy', ['post', $other, 'force' => true]))->assertNoContent();
+
+    assertDatabaseMissing('entries', ['id' => $entry->id]);
+    assertDatabaseMissing('entries', ['id' => $other->id]);
+});
+
+test('serves the entries of the requested site, accepting only the tokens of its users', function () {
+    Entry::factory()->published()->create(['type' => 'post']);
+
+    Site::create(['domain' => 'blog.example.com'])->makeCurrent();
+    $blogEntry = Entry::factory()->published()->create(['type' => 'post']);
+    $token = tap(User::factory()->create())->grantAbilities(['entries.manage'])->createToken('blog')->plainTextToken;
+
+    // Requested on the main site first, as the token guard keeps the user it authenticates while the app serves the test's requests.
+    postJson('http://localhost/api/entries/post', ['name' => 'Main post'], ['Authorization' => "Bearer $token"])->assertUnauthorized();
+    getJson('http://localhost/api/entries/post', ['Authorization' => "Bearer $token"])->assertUnauthorized();
+    getJson('http://blog.example.com/api/entries/post', ['Authorization' => "Bearer $token"])->assertJsonPath('data.*.id', [$blogEntry->id]);
+    postJson('http://blog.example.com/api/entries/post', ['name' => 'Blog post'], ['Authorization' => "Bearer $token"])->assertCreated();
+});
+
+test('does not give or take blocks for entry types whose content is not made of blocks', function () {
+    EntryType::register(ApiNote::class, [], 'plugins/notes');
+    actingAsManager();
+    $note = ApiNote::create(['type' => 'note', 'status' => EntryStatus::Publish, 'name' => 'Note', 'content' => ['text' => 'Keep me.'], 'owner' => 'plugins/notes']);
+
+    getJson(route('api.entries.show', ['note', $note]))->assertOk()->assertJsonMissingPath('data.content');
+    patchJson(route('api.entries.update', ['note', $note]), ['blocks' => []])->assertJsonValidationErrors(['blocks' => 'must be missing']);
+
+    expect($note->fresh()->content)->toBe(['text' => 'Keep me.']);
+});
+
+test('keeps internal entries internal, even when given an empty status', function () {
+    actingAsManager();
+    $section = Section::factory()->create();
+
+    patchJson(route('api.entries.update', [Section::$type, $section]), ['status' => ''])
+        ->assertJsonValidationErrors(['status' => 'must be missing']);
+
+    expect($section->fresh()->status)->toBe(EntryStatus::Internal->value);
+});

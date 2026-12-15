@@ -102,13 +102,9 @@ new #[Lazy] class extends Component
             <p class="text-muted-foreground text-sm">{{ __('Every check passed.') }}</p>
         @endif
         <div>
-            <x-ui.button
-                variant="outline"
-                size="sm"
-                :href="route('dashboard.health')"
-                wire:navigate
-            >
-                {{ __('Open Site Health') }}</x-ui.button>
+            <x-ui.button variant="outline" size="sm" :href="route('dashboard.health')" wire:navigate>
+                {{ __('Open Site Health') }}
+            </x-ui.button>
         </div>
     </x-ui.card-content>
 </x-ui.card>

@@ -34,9 +34,9 @@ test('stores the sizes resized in the browser, resizing the image on the server 
         ->assertSet('resizing', [])
         ->assertSet('resized', []);
 
-    expect($file->sizes())->toHaveKeys(['thumbnail', 'medium'])
+    expect($file->recordedSizes())->toHaveKeys(['thumbnail', 'medium'])
         ->and($file->missingSizes())->toBe(['large']);
-    Storage::disk('public')->assertExists($file->sizes()['medium']['path']);
+    Storage::disk('public')->assertExists($file->recordedSizes()['medium']['path']);
 });
 
 test('resizes the images the browser cannot on the server right away', function () {
@@ -60,7 +60,7 @@ test('ignores resized images sent for images it did not store', function () {
         ->call('storeSizes', 'beach.jpg|'.$file->id, ['x' => 50, 'y' => 50])
         ->assertSet('resized', []);
 
-    expect($file->sizes())->toBe([])
+    expect($file->recordedSizes())->toBe([])
         ->and(Storage::disk('public')->allFiles())->toBe([]);
 });
 
@@ -82,6 +82,6 @@ test('crops the image again around its focus point in the browser, cropping it o
     $page->set('resized', [UploadedFile::fake()->image('thumbnail.jpg', 300, 300)])
         ->call('storeSizes', $key, ['x' => 20, 'y' => 50]);
 
-    expect($file->sizes()['thumbnail'])->toMatchArray(['signature' => '300x300-crop@20,50', 'path' => $file->sizesDirectory().'/thumbnail-300x300-20-50.jpg'])
+    expect($file->recordedSizes()['thumbnail'])->toMatchArray(['signature' => '300x300-crop@20,50', 'path' => $file->sizesDirectory().'/thumbnail-300x300-20-50.jpg'])
         ->and($file->missingSizes())->toBe([]);
 });

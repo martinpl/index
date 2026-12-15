@@ -20,12 +20,12 @@ test('stores the resized images of the sizes the image is missing beside it, rec
     $stored = app(StoreImageSizes::class)($file, ['thumbnail' => UploadedFile::fake()->image('thumbnail.jpg', 300, 300), 'medium' => UploadedFile::fake()->image('medium.jpg', 768, 614)]);
 
     expect($stored)->toBe(['thumbnail', 'medium', 'large'])
-        ->and($file->sizes())->toBe([
+        ->and($file->recordedSizes())->toBe([
             'thumbnail' => ['signature' => '300x300-crop', 'path' => $file->sizesDirectory().'/thumbnail-300x300.jpg', 'width' => 300, 'height' => 300],
             'medium' => ['signature' => '768x768', 'path' => $file->sizesDirectory().'/medium-768x614.jpg', 'width' => 768, 'height' => 614],
             'large' => ['signature' => '1536x1536'],
         ]);
-    Storage::disk('public')->assertExists($file->sizes()['medium']['path']);
+    Storage::disk('public')->assertExists($file->recordedSizes()['medium']['path']);
 });
 
 test('leaves the sizes of resized images that do not match the image to the server', function (UploadedFile $image) {
@@ -49,7 +49,7 @@ test('accepts resized images a pixel off the dimensions the server resizes to, f
 
     app(StoreImageSizes::class)($file, ['medium' => UploadedFile::fake()->image('medium.jpg', 767, 577)]);
 
-    expect($file->sizes()['medium'])->toMatchArray(['width' => 767, 'height' => 577]);
+    expect($file->recordedSizes()['medium'])->toMatchArray(['width' => 767, 'height' => 577]);
 });
 
 test('does not replace the sizes the image was already resized to', function () {
@@ -60,7 +60,7 @@ test('does not replace the sizes the image was already resized to', function () 
     $stored = app(StoreImageSizes::class)($file, ['medium' => UploadedFile::fake()->image('medium.jpg', 768, 576)]);
 
     expect($stored)->toBe([])
-        ->and($file->sizes()['medium']['path'])->toBe('files/sizes/medium.jpg');
+        ->and($file->recordedSizes()['medium']['path'])->toBe('files/sizes/medium.jpg');
 });
 
 test('leaves the cropped sizes cropped around another focus point than the image\'s to the server', function () {

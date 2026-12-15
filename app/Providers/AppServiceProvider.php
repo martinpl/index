@@ -40,6 +40,7 @@ use App\Foundation\Theme;
 use App\Health\CoreChecks;
 use App\Hooks\AdminMenus;
 use App\Hooks\Document;
+use App\Models\ApiToken;
 use App\Models\Entry;
 use App\Models\Site;
 use App\Models\Term;
@@ -69,6 +70,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\ComponentAttributeBag;
+use Laravel\Sanctum\Sanctum;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Input\InputOption;
 
@@ -156,6 +158,8 @@ class AppServiceProvider extends ServiceProvider
         ActionFacade::subscribe(AdminMenus::class);
 
         Gate::before(fn (User $user, string $ability): ?bool => $user->hasAbility($ability) ?: null);
+
+        Sanctum::usePersonalAccessTokenModel(ApiToken::class);
 
         $this->recordScheduledTasks();
 
