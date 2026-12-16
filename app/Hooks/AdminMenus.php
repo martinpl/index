@@ -252,7 +252,7 @@ class AdminMenus
             ]);
 
             // The sidebar nests one level, so an entry type under another item links only to its listing.
-            if (! $entryType['menu_parent']) {
+            if (! $entryType['menu_parent'] && $entryType['menu_entry_shortcuts']) {
                 $menu->add("entries.{$entryType['key']}.all", [
                     'title' => __('All :types', ['types' => __(Str::plural($entryType['name']))]),
                     'url' => route('dashboard.entries', $entryType['key']),

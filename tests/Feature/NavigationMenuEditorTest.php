@@ -3,6 +3,7 @@
 use App\Entries\Menu;
 use App\Entries\Section;
 use App\Enums\EntryStatus;
+use App\Facades\DashboardMenu;
 use App\Facades\Menus;
 use App\Models\Entry;
 use App\Models\User;
@@ -71,6 +72,13 @@ test('menus are edited in the menu editor', function () {
         ->assertOk()
         ->assertSeeLivewire('pages::dashboard.menu')
         ->assertSee(['Menus', 'Delete menu']);
+});
+
+test('the dashboard menu links to the menus at its top level, without a sub-menu', function () {
+    $menus = DashboardMenu::tree()->firstWhere('key', 'entries.menu');
+
+    expect($menus['url'])->toBe(route('dashboard.entries', 'menu'))
+        ->and($menus['children'])->toBeEmpty();
 });
 
 test('adds a menu of links and entries, nesting items under the item above them, and goes on to edit it', function () {

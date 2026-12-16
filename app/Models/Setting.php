@@ -41,10 +41,12 @@ class Setting extends Model
     /**
      * Get the value of the setting, remembered for the rest of the request. Autoloaded settings
      * of the site are all loaded on first use, others are loaded when asked for.
+     *
+     * @param  bool  $autoload  Whether the setting is always stored autoloaded. If it is not among the loaded autoloaded settings, it is treated as empty, with no extra query. Only use it for settings that are never stored without autoload, otherwise they read as empty.
      */
-    public static function get(string $key, mixed $default = null): mixed
+    public static function get(string $key, mixed $default = null, bool $autoload = false): mixed
     {
-        return app(SettingCache::class)->get($key) ?? $default;
+        return app(SettingCache::class)->get($key, $autoload) ?? $default;
     }
 
     public static function exists(string $key): bool

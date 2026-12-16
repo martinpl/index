@@ -57,7 +57,7 @@ test('uses its own tables', function () {
 test('boots plugins active on the requested site only', function () {
     Site::create(['domain' => 'example.com']);
     Site::create(['domain' => 'blog.example.com'])->makeCurrent();
-    Setting::set('active_plugins', ['hello-index'], 'core');
+    Setting::set('active_plugins', ['hello-index'], 'core', autoload: true);
 
     get('http://example.com/hello-index')->assertNotFound();
     get('http://blog.example.com/hello-index')->assertOk();

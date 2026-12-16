@@ -137,7 +137,7 @@ test('deactivates a deleted plugin on every site', function () {
 });
 
 test('boots an active plugin', function () {
-    Setting::set('active_plugins', ['hello-index'], 'core');
+    Setting::set('active_plugins', ['hello-index'], 'core', autoload: true);
 
     Plugin::boot();
 
@@ -147,7 +147,7 @@ test('boots an active plugin', function () {
 });
 
 test('does not boot skipped plugins', function () {
-    Setting::set('active_plugins', ['hello-index'], 'core');
+    Setting::set('active_plugins', ['hello-index'], 'core', autoload: true);
     Plugin::skip();
 
     Plugin::boot();

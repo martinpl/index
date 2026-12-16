@@ -45,7 +45,7 @@ test('describes the page with the escaped tagline of the site, or not at all wit
 
     get('/')->assertOk()->assertDontSee('<meta name="description"', false);
 
-    Setting::set('site_tagline', 'Tools & <b>tips</b>', 'core');
+    Setting::set('site_tagline', 'Tools & <b>tips</b>', 'core', autoload: true);
 
     get('/')->assertOk()->assertSee('<meta name="description" content="Tools &amp; &lt;b&gt;tips&lt;/b&gt;" />', false);
 });
@@ -54,13 +54,13 @@ test('shows the icon of the site in browser tabs, or the default icon when it is
     $entry = Entry::factory()->published()->create(['type' => 'page', 'name' => 'Home']);
     Setting::set('page_roles', ['home' => $entry->id], 'core');
     $icon = LibraryFile::factory()->create();
-    Setting::set('site_icon', $icon->id, 'core');
+    Setting::set('site_icon', $icon->id, 'core', autoload: true);
 
     get('/')->assertOk()
         ->assertSee('<link rel="icon" href="'.$icon->url().'" type="image/jpeg" />', false)
         ->assertDontSee('/favicon.ico', false);
 
-    Setting::set('site_icon', LibraryFile::factory()->document()->create()->id, 'core');
+    Setting::set('site_icon', LibraryFile::factory()->document()->create()->id, 'core', autoload: true);
 
     get('/')->assertOk()->assertSee('<link rel="icon" href="/favicon.ico" sizes="any" />', false);
 });

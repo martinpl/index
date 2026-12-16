@@ -34,7 +34,7 @@ test('the dashboard is titled with the name of the site', function () {
 
 test('the dashboard shows the icon of the site in browser tabs, beside its name and in the admin bar', function () {
     $icon = File::factory()->create();
-    Setting::set('site_icon', $icon->id, 'core');
+    Setting::set('site_icon', $icon->id, 'core', autoload: true);
     $this->actingAs(User::factory()->create());
 
     $image = '<img src="'.$icon->url().'"';
@@ -47,9 +47,9 @@ test('the dashboard shows the icon of the site in browser tabs, beside its name 
 
 test('the dashboard shows the logo of the site in place of its icon and name', function () {
     Setting::set('site_name', 'Acme & Co', 'core');
-    Setting::set('site_icon', File::factory()->create()->id, 'core');
+    Setting::set('site_icon', File::factory()->create()->id, 'core', autoload: true);
     $logo = File::factory()->create();
-    Setting::set('site_logo', $logo->id, 'core');
+    Setting::set('site_logo', $logo->id, 'core', autoload: true);
     $this->actingAs(User::factory()->create());
 
     $this->get(route('dashboard.home'))
@@ -61,7 +61,7 @@ test('the dashboard shows the logo of the site in place of its icon and name', f
 test('the login screen shows the logo of the site under its name', function () {
     Setting::set('site_name', 'Acme & Co', 'core');
     $logo = File::factory()->create();
-    Setting::set('site_logo', $logo->id, 'core');
+    Setting::set('site_logo', $logo->id, 'core', autoload: true);
 
     $this->get(route('login'))->assertOk()->assertSeeInOrder(['<img', 'src="'.$logo->url().'"', 'alt="Acme &amp; Co"'], false);
 });

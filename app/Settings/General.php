@@ -138,11 +138,11 @@ class General
     }
 
     /**
-     * The image of the file library chosen in the setting of the given key.
+     * The image of the file library chosen in the autoloaded setting of the given key.
      */
     protected static function image(string $key): ?File
     {
-        $id = setting($key);
+        $id = setting($key, autoload: true);
 
         return filled($id) ? File::query()->ofType('image')->find($id) : null;
     }

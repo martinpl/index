@@ -224,7 +224,7 @@ test('shows where the edited file is used, linking to the entries and settings c
     $about = Entry::factory()->create(['type' => 'page', 'name' => 'About us', 'content' => [['type' => 'image', 'data' => ['file' => $file->id]]]]);
     $news = Entry::factory()->create(['type' => 'page', 'name' => 'Old news', 'status' => EntryStatus::Trash->value]);
     $news->setMeta('thumbnail', $file->id, 'core');
-    Setting::set('site_logo', $file->id, 'core');
+    Setting::set('site_logo', $file->id, 'core', autoload: true);
 
     filesPage()
         ->call('runAction', 'edit', $file->id)
@@ -243,7 +243,7 @@ test('shows that the edited file is not used anywhere', function () {
 test('lists the files not used anywhere in their own tab', function () {
     $logo = File::factory()->create(['name' => 'Logo']);
     File::factory()->create(['name' => 'Leftover']);
-    Setting::set('site_logo', $logo->id, 'core');
+    Setting::set('site_logo', $logo->id, 'core', autoload: true);
 
     filesPage()
         ->assertSeeText('Not used')
@@ -254,7 +254,7 @@ test('lists the files not used anywhere in their own tab', function () {
 
 test('warns that a used file disappears from where it is used when it is deleted', function () {
     $file = File::factory()->create();
-    Setting::set('site_logo', $file->id, 'core');
+    Setting::set('site_logo', $file->id, 'core', autoload: true);
 
     filesPage()->assertSee('This file is used in 1 place, where it will disappear. Are you sure you want to permanently delete it?');
 });

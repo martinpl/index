@@ -29,7 +29,7 @@ class Document
     #[Action('head')]
     public function description(): void
     {
-        $description = Filter::apply('description', setting('site_tagline'));
+        $description = Filter::apply('description', setting('site_tagline', autoload: true));
 
         if (filled($description)) {
             echo '<meta name="description" content="'.e($description).'" />';

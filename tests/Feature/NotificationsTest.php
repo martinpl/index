@@ -210,7 +210,7 @@ describe('a notification of a package', function () {
 
             class NotifierServiceProvider extends PackageServiceProvider {}
             PHP);
-        Setting::set('active_plugins', ['notifier'], 'core');
+        Setting::set('active_plugins', ['notifier'], 'core', autoload: true);
         Plugin::boot();
     });
 

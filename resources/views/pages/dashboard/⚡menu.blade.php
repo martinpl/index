@@ -625,9 +625,13 @@ new class extends Component
                         @forelse ($searchResults as $result)
                             <label
                                 wire:key="result-{{ $result->id }}"
+                                x-data="{ entry: {{ Js::from((string) $result->id) }} }"
                                 class="hover:bg-accent flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm"
                             >
-                                <x-ui.checkbox native wire:model="selectedEntries" :value="(string) $result->id" />
+                                <x-ui.checkbox
+                                    x-effect="checked = $wire.selectedEntries.includes(entry)"
+                                    x-on:click="$wire.$set('selectedEntries', $wire.selectedEntries.includes(entry) ? $wire.selectedEntries.filter((selected) => selected !== entry) : [...$wire.selectedEntries, entry], false)"
+                                />
                                 <span class="min-w-0 flex-1 truncate">{{ $result->name }}</span>
                                 <x-ui.badge variant="secondary" class="shrink-0">
                                     {{ __(\App\Facades\EntryType::get($result->type)['name']) }}</x-ui.badge>

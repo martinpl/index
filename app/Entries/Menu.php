@@ -45,20 +45,20 @@ class Menu extends Entry
     }
 
     /**
-     * Listed under the appearance of the site, by those who may manage its themes, in the editor of their items,
-     * which opens the first menu of the site and switches to the others.
+     * Listed at the top level of the dashboard menu, after the sections, without a sub-menu, by those who may manage the themes
+     * of the site, in the editor of their items, which opens the first menu of the site and switches to the others or a new one.
      *
-     * @return array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string, menu_parent?: string, menu_position?: int}
+     * @return array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string, menu_position?: int, menu_entry_shortcuts?: bool}
      */
     public static function config(): array
     {
         return [
-            'icon' => 'lucide-menu',
+            'icon' => 'lucide-list-tree',
             'can' => 'themes.manage',
             'listing' => 'pages::dashboard.menu',
             'editor' => 'pages::dashboard.menu',
-            'menu_parent' => 'appearance',
-            'menu_position' => 5,
+            'menu_position' => 40,
+            'menu_entry_shortcuts' => false,
         ];
     }
 

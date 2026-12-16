@@ -94,7 +94,7 @@ test('does not record meta of the same name as fields of metaboxes storing their
 test('records the files chosen in settings, forgetting them with the setting', function () {
     $file = File::factory()->create();
 
-    Setting::set('site_logo', $file->id, 'core');
+    Setting::set('site_logo', $file->id, 'core', autoload: true);
 
     expect(fileUsages())->toBe([[$file->id, 'setting', null, 'site_logo']]);
 
@@ -106,8 +106,8 @@ test('records the files chosen in settings, forgetting them with the setting', f
 test('records only the IDs of files of the file library', function () {
     $page = Entry::factory()->create();
 
-    Setting::set('site_logo', $page->id, 'core');
-    Setting::set('site_icon', 999, 'core');
+    Setting::set('site_logo', $page->id, 'core', autoload: true);
+    Setting::set('site_icon', 999, 'core', autoload: true);
 
     expect(fileUsages())->toBe([]);
 });
@@ -115,7 +115,7 @@ test('records only the IDs of files of the file library', function () {
 test('keeps the usages of trashed entries, forgetting them with the entry or the file deleted permanently', function () {
     [$beach, $forest] = File::factory()->count(2)->create();
     $entry = Entry::factory()->create(['content' => imageBlocks([$beach->id])]);
-    Setting::set('site_logo', $forest->id, 'core');
+    Setting::set('site_logo', $forest->id, 'core', autoload: true);
 
     $entry->delete();
 

@@ -77,7 +77,7 @@ class Plugin extends Package
 
     private function active(): array
     {
-        return Setting::get(self::activePlugins, []);
+        return Setting::get(self::activePlugins, [], autoload: true);
     }
 
     private function pluginClass(string $path): string

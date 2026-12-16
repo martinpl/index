@@ -98,6 +98,18 @@ test('loads a setting that is not autoloaded on its own once', function () {
     expect($queries)->toBe(3);
 });
 
+test('does not query a missing setting when it is read as autoloaded', function () {
+    Setting::set('site_name', 'Index', 'core', autoload: true);
+
+    $queries = settingQueries(function () {
+        expect(setting('site_name', autoload: true))->toBe('Index')
+            ->and(setting('site_tagline', autoload: true))->toBeNull()
+            ->and(setting('site_tagline', 'fallback', autoload: true))->toBe('fallback');
+    });
+
+    expect($queries)->toBe(1);
+});
+
 test('reads a changed setting after it was loaded', function () {
     Setting::set('site_name', 'Index', 'core');
     expect(setting('site_name'))->toBe('Index');

@@ -26,10 +26,16 @@ class SettingCache
 
     /**
      * Get the value of the setting, loading every autoloaded setting of the site on first use.
+     *
+     * @param  bool  $autoloaded  Whether the setting is always stored autoloaded. If it is not among the loaded autoloaded settings, it is treated as empty, with no extra query.
      */
-    public function get(string $key): mixed
+    public function get(string $key, bool $autoloaded = false): mixed
     {
         $this->autoload();
+
+        if ($autoloaded) {
+            return $this->values[$this->table()][$key] ?? null;
+        }
 
         return $this->find($key);
     }
