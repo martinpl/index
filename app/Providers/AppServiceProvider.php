@@ -14,6 +14,7 @@ use App\Entries\Page;
 use App\Entries\Section;
 use App\Facades\Action as ActionFacade;
 use App\Facades\BlockType as BlockTypeFacade;
+use App\Facades\EntryFeature as EntryFeatureFacade;
 use App\Facades\EntryType as EntryTypeFacade;
 use App\Facades\ImageSizes as ImageSizesFacade;
 use App\Facades\Metabox as MetaboxFacade;
@@ -24,6 +25,7 @@ use App\Foundation\AdminBar;
 use App\Foundation\Assets;
 use App\Foundation\BlockType;
 use App\Foundation\DashboardMenu;
+use App\Foundation\EntryFeature;
 use App\Foundation\EntryType;
 use App\Foundation\Filter;
 use App\Foundation\ImageSizes;
@@ -82,6 +84,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(EntryType::class);
+        $this->app->singleton(EntryFeature::class);
         $this->app->singleton(TermType::class);
         $this->app->singleton(BlockType::class);
         $this->app->singleton(Plugin::class);
@@ -136,6 +139,7 @@ class AppServiceProvider extends ServiceProvider
 
         TermTypeFacade::register(FileFolder::class, [], 'core');
 
+        $this->registerEntryFeatures();
         $this->registerEntryMetaboxes();
 
         foreach ([Paragraph::class, Heading::class, Image::class, SectionBlock::class, Content::class] as $block) {
@@ -190,7 +194,19 @@ class AppServiceProvider extends ServiceProvider
      * Configure default behaviors for production-ready applications.
      */
     /**
-     * Let the editors of the entries served on the site choose their thumbnail and write their excerpt, stored as their meta.
+     * The features of core: a layout, a thumbnail and an excerpt, which content entry types have by default, as their
+     * models say, and an RSS feed of the latest entries, which entry types turn on.
+     */
+    protected function registerEntryFeatures(): void
+    {
+        EntryFeatureFacade::register('layout', [], 'core');
+        EntryFeatureFacade::register('thumbnail', [], 'core');
+        EntryFeatureFacade::register('excerpt', [], 'core');
+        EntryFeatureFacade::register('feed', ['options' => ['limit' => 10]], 'core');
+    }
+
+    /**
+     * Let the editors of the entries of the types supporting them choose their thumbnail and write their excerpt, stored as their meta.
      */
     protected function registerEntryMetaboxes(): void
     {
@@ -201,7 +217,7 @@ class AppServiceProvider extends ServiceProvider
                     ->type('image'),
             ],
             'with' => ['title' => 'Thumbnail', 'seamless' => true],
-            'location' => fn (): array => EntryTypeFacade::withoutInternalLocations(),
+            'location' => fn (): array => EntryTypeFacade::locationsWithFeature('thumbnail'),
             'position' => 30,
         ], 'core');
 
@@ -213,7 +229,7 @@ class AppServiceProvider extends ServiceProvider
                     ->rules('string', 'max:1000'),
             ],
             'with' => ['title' => 'Excerpt', 'seamless' => true],
-            'location' => fn (): array => EntryTypeFacade::withoutInternalLocations(),
+            'location' => fn (): array => EntryTypeFacade::locationsWithFeature('excerpt'),
             'position' => 40,
         ], 'core');
     }

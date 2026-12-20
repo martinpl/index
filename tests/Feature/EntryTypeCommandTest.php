@@ -27,6 +27,7 @@ test('gets an entry type', function () {
             ['can', 'entries.manage'],
             ['listing', 'pages::dashboard.entries'],
             ['editor', 'pages::dashboard.entry'],
+            ['features', 'excerpt, layout, thumbnail'],
             ['owner', 'core'],
         ])
         ->assertSuccessful();

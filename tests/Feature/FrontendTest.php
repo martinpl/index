@@ -6,7 +6,9 @@ use App\Facades\Filter;
 use App\Models\Entry;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\View\ComponentAttributeBag;
 
@@ -37,6 +39,20 @@ test('escapes the title of the page, made of the name of the entry and of the si
         ->assertOk()
         ->assertSee('<title>&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt; - Acme &amp; Co</title>', false)
         ->assertDontSee('<script>alert(1)</script>', false);
+});
+
+test('pages of other routes set their own title, leaving the titles of feeds alone', function () {
+    Setting::set('site_name', 'Acme', 'core');
+    EntryType::register('post', ['features' => ['feed']], 'core');
+    Route::middleware('web')->get('search', function (): string {
+        Filter::add('document.title', fn (): string => 'Search results');
+
+        return Blade::render("@action('head')");
+    });
+
+    get('/search')->assertOk()
+        ->assertSee('<title>Search results - Acme</title>', false)
+        ->assertSee('title="Posts - Acme"', false);
 });
 
 test('describes the page with the escaped tagline of the site, or not at all without one', function () {

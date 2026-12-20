@@ -203,6 +203,16 @@ class Entry extends Model
     }
 
     /**
+     * Make the entry the one the site is showing, bound as an entry whatever its type, so `Entry::current()` finds it.
+     */
+    public function makeCurrent(): static
+    {
+        app()->instance(self::class, $this);
+
+        return $this;
+    }
+
+    /**
      * The URL the entry is shown at, while entries the site does not show, like drafts and internal ones, have none.
      */
     public function url(): ?string
@@ -250,12 +260,31 @@ class Entry extends Model
     }
 
     /**
-     * The layout the entry is shown in: the one chosen for it, or the default one, while internal entries have none.
-     * Remembered for the entry until another one is chosen.
+     * The features the entries of the type have unless its config turns them off: a layout, a thumbnail and an excerpt
+     * for content, and none for internal entries, like layouts and files.
+     *
+     * @return list<string>
+     */
+    public static function defaultFeatures(): array
+    {
+        return (new static)->isInternal() ? [] : ['thumbnail', 'excerpt', 'layout'];
+    }
+
+    /**
+     * Determine if the entry type of the entry supports the feature, like comments.
+     */
+    public function hasFeature(string $feature): bool
+    {
+        return EntryType::hasFeature($this->type, $feature);
+    }
+
+    /**
+     * The layout the entry is shown in: the one chosen for it, or the default one, while entries of the types without
+     * the `layout` feature, like internal ones, have none. Remembered for the entry until another one is chosen.
      */
     public function layout(): ?Layout
     {
-        if ($this->isInternal()) {
+        if (! $this->hasFeature('layout')) {
             return null;
         }
 

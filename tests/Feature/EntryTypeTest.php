@@ -39,6 +39,7 @@ test('registers an entry type from a class', function () {
         'menu_position' => 10,
         'menu_entry_shortcuts' => true,
         'api' => true,
+        'features' => ['thumbnail', 'excerpt', 'layout'],
         'model' => Product::class,
         'owner' => 'core',
     ]);

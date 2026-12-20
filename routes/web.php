@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\EntryPageController;
+use App\Http\Controllers\FeedController;
 use App\Http\Controllers\IndexController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('{path}', FeedController::class)->where('path', '.+\.rss')->name('feed')->fallback();
 Route::get('{path?}', IndexController::class)->where('path', '.*')->fallback();
 
 Route::prefix('dashboard')->name('dashboard.')->middleware(['auth', 'verified'])->group(function () {

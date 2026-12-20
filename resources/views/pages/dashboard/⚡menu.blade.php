@@ -630,7 +630,15 @@ new class extends Component
                             >
                                 <x-ui.checkbox
                                     x-effect="checked = $wire.selectedEntries.includes(entry)"
-                                    x-on:click="$wire.$set('selectedEntries', $wire.selectedEntries.includes(entry) ? $wire.selectedEntries.filter((selected) => selected !== entry) : [...$wire.selectedEntries, entry], false)"
+                                    x-on:click="
+                                        $wire.$set(
+                                            'selectedEntries',
+                                            $wire.selectedEntries.includes(entry)
+                                                ? $wire.selectedEntries.filter((selected) => selected !== entry)
+                                                : [...$wire.selectedEntries, entry],
+                                            false,
+                                        )
+                                    "
                                 />
                                 <span class="min-w-0 flex-1 truncate">{{ $result->name }}</span>
                                 <x-ui.badge variant="secondary" class="shrink-0">

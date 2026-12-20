@@ -29,6 +29,7 @@ class EntryTypeGetCommand extends Command
             ['can', $entryType['can']],
             ['listing', $entryType['listing']],
             ['editor', $entryType['editor']],
+            ['features', implode(', ', array_keys(EntryType::features($key)))],
             ['owner', $entryType['owner']],
         ]);
 

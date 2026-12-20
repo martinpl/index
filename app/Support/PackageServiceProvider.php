@@ -11,6 +11,7 @@ use App\Enums\HealthCategory;
 use App\Facades\Action;
 use App\Facades\Assets;
 use App\Facades\BlockType;
+use App\Facades\EntryFeature;
 use App\Facades\EntryType;
 use App\Facades\Filter;
 use App\Facades\ImageSizes;
@@ -63,6 +64,27 @@ abstract class PackageServiceProvider extends ServiceProvider
         foreach ($classes as $class) {
             EntryType::register($class, [], static::owner());
         }
+    }
+
+    /**
+     * Add a feature entry types support, like comments, with its default `options`. Entry types turn it on and off with
+     * their `features` config, changing its options, or their models turn it on by default.
+     *
+     * @param  array{name?: string, options?: array<string, mixed>}  $config
+     */
+    protected function addEntryFeature(string $key, array $config): void
+    {
+        EntryFeature::register($key, $config, static::owner());
+    }
+
+    /**
+     * Turn a feature on for an entry type of another package, with the options it is changed to, like comments for pages.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    protected function addEntryTypeFeature(string $type, string $feature, array $options = []): void
+    {
+        EntryType::addFeature($type, $feature, $options);
     }
 
     /**

@@ -81,7 +81,7 @@ class Layout extends Entry
                     : $entry->forgetMeta('layout');
             },
             'with' => ['title' => 'Layout', 'seamless' => true],
-            'location' => fn (): array => EntryType::withoutInternalLocations(),
+            'location' => fn (): array => EntryType::locationsWithFeature('layout'),
             'position' => 5,
         ], 'core');
 

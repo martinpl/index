@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Entries\Page;
 use App\Facades\EntryType;
-use App\Facades\Filter;
 use App\Facades\Theme;
 use App\Models\Entry;
 use Illuminate\Http\Response;
@@ -49,13 +48,11 @@ class IndexController extends Controller
     }
 
     /**
-     * Show the entry as the one the site is showing, titled by its name.
+     * Show the entry as the one the site is showing, which the title of the page names.
      */
     protected function show(Entry $entry, int $status = 200): Response
     {
-        app()->instance(Entry::class, $entry);
-
-        Filter::add('title.parts', fn (array $parts): array => [$entry->name, ...$parts]);
+        $entry->makeCurrent();
 
         return response()->view('index', ['entry' => $entry], $status);
     }
