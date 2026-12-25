@@ -18,7 +18,7 @@ class FileFactory extends Factory
     protected $model = File::class;
 
     /**
-     * @return array{type: string, status: string, slug: string, name: string, content: string, user_id: null, parent_id: null, order: int, owner: string}
+     * @return array{type: string, status: EntryStatus, slug: string, name: string, content: string, user_id: null, parent_id: null, order: int, owner: string}
      */
     public function definition(): array
     {
@@ -27,7 +27,7 @@ class FileFactory extends Factory
 
         return [
             'type' => File::$type,
-            'status' => EntryStatus::Internal->value,
+            'status' => EntryStatus::Internal,
             'slug' => $slug,
             'name' => $name,
             'content' => 'files/'.now()->format('Y/m')."/$slug.jpg",

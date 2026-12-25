@@ -4,8 +4,10 @@ namespace App\Models;
 
 use App\Blocks\BlockCollection;
 use App\Casts\AsBlocks;
+use App\Casts\AsEntryStatus;
 use App\Entries\Layout;
 use App\Enums\EntryStatus;
+use App\Enums\EntryStatusContract;
 use App\Facades\EntryType;
 use App\Models\Concerns\BelongsToSite;
 use App\Models\Concerns\HasMeta;
@@ -24,7 +26,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 
+use function Illuminate\Support\enum_value;
+
 /**
+ * @property EntryStatusContract|string|null $status
  * @property BlockCollection $content
  *
  * @method static Builder<static> withAnyStatus()
@@ -53,11 +58,6 @@ class Entry extends Model
 
     protected $table = 'entries';
 
-    protected $attributes = [
-        'status' => EntryStatus::Draft->value,
-        'order' => 0,
-    ];
-
     protected bool $forceDeleting = false;
 
     /**
@@ -67,6 +67,7 @@ class Entry extends Model
     {
         return [
             'content' => AsBlocks::class,
+            'status' => AsEntryStatus::class,
         ];
     }
 
@@ -92,7 +93,11 @@ class Entry extends Model
     protected static function booted(): void
     {
         static::addGlobalScope('published', function (Builder $query): void {
-            $query->where($query->qualifyColumn('status'), EntryStatus::Publish);
+            $query->whereIn($query->qualifyColumn('status'), static::publicStatuses());
+        });
+
+        static::creating(function (Entry $entry): void {
+            $entry->status ??= EntryType::defaultStatus($entry->type);
         });
 
         static::saved(function (Entry $entry): void {
@@ -106,6 +111,17 @@ class Entry extends Model
                 $query->whereType(static::$type);
             });
         }
+    }
+
+    /**
+     * The keys of the statuses of the entries that the site shows: only published ones, whichever other statuses their type
+     * has, while internal entries have public statuses of their own, like approved comments.
+     *
+     * @return list<string>
+     */
+    public static function publicStatuses(): array
+    {
+        return [EntryStatus::Publish->value];
     }
 
     /**
@@ -129,9 +145,11 @@ class Entry extends Model
     }
 
     /**
-     * Called after this class is registered as an entry type.
+     * Called after this class is registered as an entry type, with its attributes.
+     *
+     * @param  array{key: string, owner: string, ...}  $type
      */
-    public static function registered(): void
+    public static function registered(array $type): void
     {
         //
     }
@@ -228,7 +246,7 @@ class Entry extends Model
      */
     public function url(): ?string
     {
-        return $this->exists && $this->status === EntryStatus::Publish->value ? url($this->path()) : null;
+        return $this->exists && $this->isPublic() && ! $this->isInternal() ? url($this->path()) : null;
     }
 
     public function path(): string
@@ -241,9 +259,17 @@ class Entry extends Model
         return ltrim((EntryType::get($this->type)['slug'] ?? '').'/'.implode('/', $slugs), '/');
     }
 
+    /**
+     * Determine if the entry has a status of its type that the site shows, like published.
+     */
+    public function isPublic(): bool
+    {
+        return in_array(enum_value($this->status), EntryType::publicStatuses($this->type), true);
+    }
+
     public function trashed(): bool
     {
-        return $this->status === EntryStatus::Trash->value;
+        return $this->status === EntryStatus::Trash;
     }
 
     /**
@@ -267,20 +293,9 @@ class Entry extends Model
     /**
      * Determine if the entries of the type are internal, used by the site without being its content, like layouts.
      */
-    public function isInternal(): bool
+    public static function isInternal(): bool
     {
-        return $this->newInstance()->status === EntryStatus::Internal->value;
-    }
-
-    /**
-     * The statuses the entries of the type are given, like drafts and published ones, besides the trash, which the JSON API
-     * sets and filters them by. Internal entries have none, staying internal.
-     *
-     * @return list<string>
-     */
-    public function statuses(): array
-    {
-        return $this->isInternal() ? [] : [EntryStatus::Draft->value, EntryStatus::Publish->value];
+        return false;
     }
 
     /**
@@ -306,14 +321,14 @@ class Entry extends Model
     }
 
     /**
-     * The features the entries of the type have unless its config turns them off: a layout, a thumbnail and an excerpt
-     * for content, and none for internal entries, like layouts and files.
+     * The features the entries of the type have unless its config turns them off, while internal entries,
+     * like layouts and files, have none.
      *
      * @return list<string>
      */
     public static function defaultFeatures(): array
     {
-        return (new static)->isInternal() ? [] : ['thumbnail', 'excerpt', 'layout'];
+        return ['thumbnail', 'excerpt', 'layout'];
     }
 
     /**
@@ -373,7 +388,7 @@ class Entry extends Model
      */
     public function restore(): bool
     {
-        return $this->update(['status' => $this->newInstance()->status]);
+        return $this->update(['status' => EntryType::defaultStatus($this->type)]);
     }
 
     /**
@@ -388,7 +403,7 @@ class Entry extends Model
             $copy = $this->replicate(['slug']);
             $copy->fill([
                 'name' => __(':name (copy)', ['name' => $this->name]),
-                'status' => $this->newInstance()->status,
+                'status' => EntryType::defaultStatus($this->type),
                 'owner' => 'core',
                 ...$attributes,
             ])->save();
@@ -420,7 +435,7 @@ class Entry extends Model
             return;
         }
 
-        $this->update(['status' => EntryStatus::Trash->value]);
+        $this->update(['status' => EntryStatus::Trash]);
     }
 
     #[Scope]

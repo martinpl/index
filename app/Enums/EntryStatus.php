@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-enum EntryStatus: string
+enum EntryStatus: string implements EntryStatusContract
 {
     case Publish = 'publish';
     case Draft = 'draft';
@@ -13,4 +13,12 @@ enum EntryStatus: string
      * so they are not served at their URLs nor counted as the entries of their authors.
      */
     case Internal = 'internal';
+
+    public function config(): array
+    {
+        return match ($this) {
+            self::Publish => ['name' => 'Published', 'public' => true],
+            default => [],
+        };
+    }
 }

@@ -125,9 +125,11 @@ new class extends Component
      */
     public function addEntries(): void
     {
+        $types = EntryType::withoutInternal()->keys();
+
         $this->validate([
             'selectedEntries' => ['required', 'array'],
-            'selectedEntries.*' => [Rule::exists(Entry::class, 'id')->where('status', EntryStatus::Publish->value)->whereIn('type', EntryType::withoutInternal()->keys()->all())],
+            'selectedEntries.*' => [Rule::exists(Entry::class, 'id')->whereIn('status', Entry::publicStatuses())->whereIn('type', $types->all())],
         ], [], ['selectedEntries' => __('entries'), 'selectedEntries.*' => __('entry')]);
 
         foreach ($this->selectedEntries as $id) {
@@ -320,7 +322,7 @@ new class extends Component
             'items.*.label' => ['required_without:items.*.entry', 'nullable', 'string', 'max:255'],
             'items.*.url' => ['required_without:items.*.entry', 'nullable', 'string', 'max:2048', new SafeUrl],
             // Entries that are drafts stay in the menu, shown once they are published.
-            'items.*.entry' => ['nullable', Rule::exists(Entry::class, 'id')->whereIn('status', [EntryStatus::Publish->value, EntryStatus::Draft->value])],
+            'items.*.entry' => ['nullable', Rule::exists(Entry::class, 'id')->whereNot('status', EntryStatus::Trash)->whereNotIn('type', EntryType::internal()->keys()->all())],
         ];
     }
 

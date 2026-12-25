@@ -2,18 +2,29 @@
 
 namespace App\Foundation;
 
+use App\Enums\EntryStatus;
+use App\Enums\EntryStatusContract;
 use App\Facades\EntryFeature;
 use App\Facades\Meta;
 use App\Models\Entry;
 use Closure;
+use DomainException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class EntryType extends Type
 {
+    /**
+     * @var class-string<Entry>
+     */
     protected string $model = Entry::class;
 
     protected string $label = 'Entry type';
+
+    /**
+     * The statuses of the entries of the types without statuses of their own.
+     */
+    const DEFAULT_STATUSES = [EntryStatus::Draft, EntryStatus::Publish];
 
     /**
      * The features turned on, with their options, and off, with `false`, for entry types after their config, keyed by
@@ -22,6 +33,13 @@ class EntryType extends Type
      * @var array<string, array<string, array<string, mixed>|false>>
      */
     protected array $addedFeatures = [];
+
+    /**
+     * The statuses added to those entry types list in their config, keyed by entry type, which may be registered later.
+     *
+     * @var array<string, list<EntryStatusContract>>
+     */
+    protected array $addedStatuses = [];
 
     /**
      * The `can` ability allows managing the entries of the type, which the dashboard lists and edits with the `listing` and
@@ -35,12 +53,19 @@ class EntryType extends Type
      * not made of blocks, which their models show in the API through the `api.entry.{type}` filter. `features` turns entry
      * features on, by key, or with the options they are changed to, keyed by the feature, like
      * `['comments', 'feed' => ['limit' => 20]]`, over the default features of its model, and off with `false`, like
-     * `['thumbnail' => false]`.
+     * `['thumbnail' => false]`. `statuses` is the enum of the statuses its entries are given, starting with
+     * the first one, like `TicketStatus::class`, or a list of its cases: drafts and published ones by default, and none for
+     * internal entries, which stay internal. The enum implements `EntryStatusContract`, whose config names the statuses, and tells which
+     * ones of internal entries the site shows, like approved comments, while it only shows the published ones of the others.
+     * The entry editor offers them, and the JSON API sets and filters the entries by them, while the listing only has tabs for
+     * published entries and drafts, which the `entries.{type}.tabs` filter changes.
      *
-     * @param  array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string|null, menu_parent?: string, menu_position?: int, menu_badge?: Closure(): int, api?: bool, features?: array<int|string, string|bool|array<string, mixed>>, model?: class-string<Entry>}  $config
+     * @param  array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string|null, menu_parent?: string, menu_position?: int, menu_badge?: Closure(): int, api?: bool, features?: array<int|string, string|bool|array<string, mixed>>, statuses?: class-string<EntryStatusContract>|list<EntryStatusContract>, model?: class-string<Entry>}  $config
      */
     protected function attributes(string $key, array $config): array
     {
+        $model = $config['model'] ?? $this->model;
+
         return [
             'name' => $config['name'] ?? Str::headline($key),
             'slug' => $config['slug'] ?? Str::plural($key),
@@ -52,7 +77,8 @@ class EntryType extends Type
             'menu_position' => $config['menu_position'] ?? 10,
             'menu_badge' => $config['menu_badge'] ?? null,
             'api' => $config['api'] ?? true,
-            'features' => [...($config['model'] ?? $this->model)::defaultFeatures(), ...$config['features'] ?? []],
+            'features' => [...$model::defaultFeatures(), ...$config['features'] ?? []],
+            'statuses' => $this->statusCases($config['statuses'] ?? ($model::isInternal() ? [] : self::DEFAULT_STATUSES)),
         ];
     }
 
@@ -138,6 +164,86 @@ class EntryType extends Type
     }
 
     /**
+     * Add a status to those of the entry type, like a plugin letting users archive pages. The entry type may be registered later.
+     *
+     * @throws DomainException When the status is reserved.
+     */
+    public function addStatus(string $key, EntryStatusContract $status): void
+    {
+        $this->addedStatuses[$key] = [...$this->addedStatuses[$key] ?? [], ...$this->statusCases([$status])];
+    }
+
+    /**
+     * The cases of an enum of statuses, or the listed ones. Any entry may be trashed, and internal ones stay internal, so
+     * entry types do not list those statuses.
+     *
+     * @param  class-string<EntryStatusContract>|list<EntryStatusContract>  $statuses
+     * @return list<EntryStatusContract>
+     *
+     * @throws DomainException When a status is reserved.
+     */
+    protected function statusCases(string|array $statuses): array
+    {
+        $statuses = is_string($statuses) ? $statuses::cases() : $statuses;
+
+        foreach ($statuses as $status) {
+            if (in_array($status->value, [EntryStatus::Trash->value, EntryStatus::Internal->value], true)) {
+                throw new DomainException("Entry status [$status->value] is reserved.");
+            }
+        }
+
+        return $statuses;
+    }
+
+    /**
+     * The statuses the entries of the type are given, besides the trash, keyed by their key, or none for internal entries
+     * staying internal.
+     *
+     * @return Collection<string, array{status: EntryStatusContract, key: string, name: string, public: bool}>
+     */
+    public function statuses(string $key): Collection
+    {
+        return collect([...$this->get($key)['statuses'] ?? self::DEFAULT_STATUSES, ...$this->addedStatuses[$key] ?? []])
+            ->map(function (EntryStatusContract $status): array {
+                $config = $status->config();
+
+                return [
+                    'status' => $status,
+                    'key' => (string) $status->value,
+                    'name' => $config['name'] ?? Str::headline($status->name),
+                    'public' => $config['public'] ?? false,
+                ];
+            })
+            ->keyBy('key');
+    }
+
+    /**
+     * The status with the given key as the entries of the type give it, or the key when it is unknown.
+     */
+    public function status(string $key, string $status): EntryStatusContract|string
+    {
+        return $this->statuses($key)[$status]['status'] ?? EntryStatus::tryFrom($status) ?? $status;
+    }
+
+    /**
+     * The status the entries of the type start with, the first of its statuses.
+     */
+    public function defaultStatus(string $key): EntryStatusContract
+    {
+        return $this->statuses($key)->first()['status'] ?? EntryStatus::Internal;
+    }
+
+    /**
+     * The keys of the statuses of the entries of the type that the site shows.
+     *
+     * @return list<string>
+     */
+    public function publicStatuses(string $key): array
+    {
+        return ($this->get($key)['model'] ?? $this->model)::publicStatuses();
+    }
+
+    /**
      * The entry types supporting the feature.
      *
      * @return Collection<string, array<string, mixed>>
@@ -178,6 +284,16 @@ class EntryType extends Type
     }
 
     /**
+     * The entry types used by the site without being its content, like layouts and files.
+     *
+     * @return Collection<string, array<string, mixed>>
+     */
+    public function internal(): Collection
+    {
+        return $this->list()->reject($this->isContent(...));
+    }
+
+    /**
      * The entry types served on the site, leaving out internal ones, like layouts and files.
      *
      * @return Collection<string, array<string, mixed>>
@@ -195,6 +311,6 @@ class EntryType extends Type
      */
     public function isContent(array $entryType): bool
     {
-        return ! (new $entryType['model'])->isInternal();
+        return ! $entryType['model']::isInternal();
     }
 }

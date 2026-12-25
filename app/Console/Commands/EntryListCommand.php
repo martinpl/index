@@ -7,6 +7,8 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+use function Illuminate\Support\enum_value;
+
 #[Signature('entry:list
     {--type= : Only list entries of the given entry type}
     {--status=publish : Only list entries with the given status}')]
@@ -31,7 +33,7 @@ class EntryListCommand extends Command
             ->map(fn (Entry $entry): array => [
                 $entry->id,
                 $entry->type,
-                $entry->status,
+                enum_value($entry->status),
                 $entry->slug,
                 $entry->name,
                 $entry->date,

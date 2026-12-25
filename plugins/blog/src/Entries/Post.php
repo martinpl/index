@@ -17,7 +17,7 @@ class Post extends Entry
         return ['icon' => 'lucide-newspaper', 'features' => ['feed', 'comments']];
     }
 
-    public static function registered(): void
+    public static function registered(array $type): void
     {
         Page::registerRole('posts', 'Posts page');
     }

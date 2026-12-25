@@ -4,13 +4,12 @@ namespace App\Entries;
 
 use App\Blocks\BlockCollection;
 use App\Blocks\Section as SectionBlock;
-use App\Enums\EntryStatus;
 use App\Facades\Filter;
 use App\Models\Entry;
+use App\Models\InternalEntry;
 use Closure;
 use Database\Factories\SectionFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
-use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Blocks kept in one place and shown by section blocks, so every entry showing the section shows its current blocks.
@@ -21,14 +20,9 @@ use Illuminate\Database\Eloquent\Builder;
  * @property BlockCollection $content
  */
 #[UseFactory(SectionFactory::class)]
-class Section extends Entry
+class Section extends InternalEntry
 {
     public static string $type = 'section';
-
-    protected $attributes = [
-        'status' => EntryStatus::Internal->value,
-        'order' => 0,
-    ];
 
     /**
      * @return array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string, menu_position?: int}
@@ -41,9 +35,9 @@ class Section extends Entry
     /**
      * Keep the section blocks of a section from showing it inside itself when it is saved in the editor.
      */
-    public static function registered(): void
+    public static function registered(array $type): void
     {
-        Filter::add('entry.'.static::$type.'.rules', function (array $rules, ?Section $entry, array $blocks): array {
+        Filter::add("entry.{$type['key']}.rules", function (array $rules, ?Section $entry, array $blocks): array {
             if (! $entry) {
                 return $rules;
             }
@@ -59,16 +53,6 @@ class Section extends Entry
             }
 
             return $rules;
-        });
-    }
-
-    protected static function booted(): void
-    {
-        parent::booted();
-
-        // Replaces the scope to published entries, as sections are internal entries.
-        static::addGlobalScope('published', function (Builder $query): void {
-            $query->where($query->qualifyColumn('status'), EntryStatus::Internal);
         });
     }
 

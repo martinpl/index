@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EntryStatus;
 use App\Facades\EntryType;
 use App\Facades\TermType;
 use App\Models\Entry;
@@ -143,7 +144,7 @@ test('updates an entry', function () {
 
     expect($entry->name)->toBe('Updated')
         ->and($entry->slug)->toBe('updated')
-        ->and($entry->status)->toBe('publish')
+        ->and($entry->status)->toBe(EntryStatus::Publish)
         ->and($entry->user_id)->toBe($user->id)
         ->and($entry->parent_id)->toBe($parent->id)
         ->and($entry->order)->toBe(5);
@@ -163,7 +164,7 @@ test('restores a trashed entry', function () {
     artisan('entry:update', ['entry' => $entry->id, '--status' => 'draft'])
         ->assertSuccessful();
 
-    expect($entry->refresh()->status)->toBe('draft');
+    expect($entry->refresh()->status)->toBe(EntryStatus::Draft);
 });
 
 test('requires fields to update an entry', function () {

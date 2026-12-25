@@ -83,7 +83,7 @@ class PageTemplates
             'slug' => $template['slug'],
             'name' => __($template['name']),
             'content' => value($template['content']),
-            'status' => EntryStatus::Publish->value,
+            'status' => EntryStatus::Publish,
             'owner' => $template['owner'],
         ]), fn (Page $page): string => $page->templateRole = $role);
     }

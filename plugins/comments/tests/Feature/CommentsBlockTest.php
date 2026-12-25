@@ -7,6 +7,7 @@ use App\Models\Entry;
 use App\Models\Setting;
 use App\Models\User;
 use Comments\Entries\Comment;
+use Comments\Enums\CommentStatus;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -30,7 +31,7 @@ function commentOn(Entry $entry, array $attributes = []): Comment
         'name' => 'Ada',
         'content' => 'Nice post',
         'parent_id' => $entry->id,
-        'status' => Comment::APPROVED,
+        'status' => CommentStatus::Approved,
         'owner' => 'plugins/comments',
         ...$attributes,
     ]);
@@ -40,7 +41,7 @@ test('shows the approved comments of the entry, oldest first, and the form comme
     $post = Entry::factory()->published()->create(['type' => 'post']);
     $first = commentOn($post, ['name' => 'Ada', 'content' => 'First!', 'date' => '2026-12-01 10:00:00']);
     commentOn($post, ['name' => 'Bob', 'content' => 'Second', 'date' => '2026-12-02 10:00:00']);
-    commentOn($post, ['name' => 'Eve', 'content' => 'Waiting', 'status' => Comment::PENDING]);
+    commentOn($post, ['name' => 'Eve', 'content' => 'Waiting', 'status' => CommentStatus::Pending]);
     commentOn(Entry::factory()->published()->create(['type' => 'post']), ['content' => 'Elsewhere']);
 
     get($post->url())->assertOk()

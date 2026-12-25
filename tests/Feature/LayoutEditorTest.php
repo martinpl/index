@@ -146,7 +146,7 @@ test('adds a layout of blocks as an internal entry', function () {
     $layout = Layout::sole();
 
     expect($layout->only(['status', 'name', 'slug', 'owner']))->toBe([
-        'status' => EntryStatus::Internal->value,
+        'status' => EntryStatus::Internal,
         'name' => 'Landing',
         'slug' => 'landing',
         'owner' => 'core',

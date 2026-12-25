@@ -60,7 +60,7 @@ test('counts the published and internal entries of the terms, like files', funct
     $news->entries()->attach([
         Entry::factory()->published()->create(['type' => 'page'])->id,
         Entry::factory()->create(['type' => 'page'])->id,
-        Entry::factory()->create(['type' => 'page', 'status' => EntryStatus::Trash->value])->id,
+        Entry::factory()->create(['type' => 'page', 'status' => EntryStatus::Trash])->id,
     ]);
 
     $count = fn (string $type, Term $term): int => Livewire::test('pages::dashboard.terms', ['type' => $type])

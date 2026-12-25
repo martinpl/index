@@ -61,11 +61,11 @@ new class extends Component
     protected function tabs(): array
     {
         return Filter::apply(['entries.tabs', "entries.{$this->type}.tabs"], [
-            Tab::make('all')->label(__('All'))->query(fn (Builder|Collection $entries) => $entries->where('status', '!=', EntryStatus::Trash->value)),
-            Tab::make('mine')->label(__('Mine'))->query(fn (Builder|Collection $entries) => $entries->where('status', '!=', EntryStatus::Trash->value)->where('user_id', Auth::id())),
-            Tab::make('publish')->label(__('Published'))->query(fn (Builder|Collection $entries) => $entries->where('status', EntryStatus::Publish->value)),
-            Tab::make('draft')->label(__('Drafts'))->query(fn (Builder|Collection $entries) => $entries->where('status', EntryStatus::Draft->value)),
-            Tab::make('trash')->label(__('Trash'))->query(fn (Builder|Collection $entries) => $entries->where('status', EntryStatus::Trash->value)),
+            Tab::make('all')->label(__('All'))->query(fn (Builder|Collection $entries) => $entries->where('status', '!=', EntryStatus::Trash)),
+            Tab::make('mine')->label(__('Mine'))->query(fn (Builder|Collection $entries) => $entries->where('status', '!=', EntryStatus::Trash)->where('user_id', Auth::id())),
+            Tab::make('publish')->label(__('Published'))->query(fn (Builder|Collection $entries) => $entries->where('status', EntryStatus::Publish)),
+            Tab::make('draft')->label(__('Drafts'))->query(fn (Builder|Collection $entries) => $entries->where('status', EntryStatus::Draft)),
+            Tab::make('trash')->label(__('Trash'))->query(fn (Builder|Collection $entries) => $entries->where('status', EntryStatus::Trash)),
         ], $this->type);
     }
 
@@ -82,7 +82,7 @@ new class extends Component
                 ->hideable(false)
                 ->url(fn (Entry $entry): ?string => $entry->editUrl())
                 ->states(fn (Entry $entry): array => Filter::apply(['entry.states', "entries.{$this->type}.states"], [
-                    'draft' => when($entry->status === EntryStatus::Draft->value && $this->tab !== 'draft', __('Draft')),
+                    'draft' => when($entry->status === EntryStatus::Draft && $this->tab !== 'draft', __('Draft')),
                 ], $entry)),
             Column::make('user')->label(__('Author'))->render(fn (Entry $entry): ?string => $entry->user?->name),
             Column::make('date')->label(__('Date'))->sortable()->dateTime(),

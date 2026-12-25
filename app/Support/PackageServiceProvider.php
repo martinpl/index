@@ -7,6 +7,7 @@ use App\Assets\Css;
 use App\Assets\Js;
 use App\Assets\Vite;
 use App\Blocks\Block;
+use App\Enums\EntryStatusContract;
 use App\Enums\HealthCategory;
 use App\Facades\Action;
 use App\Facades\Assets;
@@ -109,6 +110,14 @@ abstract class PackageServiceProvider extends ServiceProvider
     protected function addEntryTypeFeature(string $type, string $feature, array $options = []): void
     {
         EntryType::addFeature($type, $feature, $options);
+    }
+
+    /**
+     * Add a status to those of an entry type of another package, like an archived one for pages.
+     */
+    protected function addEntryTypeStatus(string $type, EntryStatusContract $status): void
+    {
+        EntryType::addStatus($type, $status);
     }
 
     /**

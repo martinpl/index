@@ -2,7 +2,6 @@
 
 use App\Actions\SaveEntry;
 use App\Blocks\WithBlocks;
-use App\Enums\EntryStatus;
 use App\Facades\BlockType;
 use App\Facades\EntryType;
 use App\Facades\Filter;
@@ -23,6 +22,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
+
+use function Illuminate\Support\enum_value;
 
 new class extends Component
 {
@@ -122,14 +123,6 @@ new class extends Component
     }
 
     /**
-     * Determine if the entries of the type are internal, used by the site without being its content, like sections.
-     */
-    protected function isInternal(): bool
-    {
-        return (new ($this->model()))->isInternal();
-    }
-
-    /**
      * The block types the editor of the entry type offers, like the content block in the editor of layouts.
      */
     protected function blockTypes(): Collection
@@ -180,7 +173,7 @@ new class extends Component
      */
     protected function fillEntryValues(Entry $entry): void
     {
-        $this->fillValues([...$entry->metaValues(), ...$entry->only(['slug', 'status'])]);
+        $this->fillValues([...$entry->metaValues(), 'slug' => $entry->slug, 'status' => enum_value($entry->status ?? EntryType::defaultStatus($this->type))]);
     }
 
     /**
@@ -191,10 +184,10 @@ new class extends Component
         return [
             Select::make('status')
                 ->label(__('Status'))
-                ->options([EntryStatus::Draft->value => __('Draft'), EntryStatus::Publish->value => __('Published')])
-                ->default(EntryStatus::Draft->value)
+                ->options($statuses = EntryType::statuses($this->type)->map(fn (array $status): string => __($status['name']))->all())
+                ->default(enum_value(EntryType::defaultStatus($this->type)))
                 ->required()
-                ->visible(fn (): bool => ! $this->isInternal()),
+                ->visible($statuses !== []),
             Text::make('slug')
                 ->label(__('Slug'))
                 ->rules('alpha_dash', 'lowercase', 'max:255', Rule::unique(Entry::class, 'slug')->where('type', $this->type)->ignore($this->record)),

@@ -52,7 +52,7 @@ test('adds a section with blocks as an internal entry and goes on to edit it', f
     $editor->assertRedirect(route('dashboard.entries.edit', ['section', $section]));
     expect($section->only(['type', 'status', 'name', 'slug', 'user_id', 'owner']))->toBe([
         'type' => 'section',
-        'status' => EntryStatus::Internal->value,
+        'status' => EntryStatus::Internal,
         'name' => 'Call to action',
         'slug' => 'call-to-action',
         'user_id' => auth()->id(),

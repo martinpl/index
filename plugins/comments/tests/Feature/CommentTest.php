@@ -7,6 +7,7 @@ use App\Models\Entry;
 use App\Models\Setting;
 use App\Models\User;
 use Comments\Entries\Comment;
+use Comments\Enums\CommentStatus;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\get;
@@ -32,9 +33,9 @@ test('adds the comments feature, off by default, and comments as internal entrie
 test('comments are pending until approved, and only approved ones are found', function () {
     $post = Entry::factory()->published()->create(['type' => 'post']);
     $pending = Comment::create(['name' => 'Ada', 'content' => 'Hello', 'parent_id' => $post->id, 'owner' => 'plugins/comments']);
-    $approved = Comment::create(['name' => 'Bob', 'content' => 'Hi', 'parent_id' => $post->id, 'owner' => 'plugins/comments', 'status' => Comment::APPROVED]);
+    $approved = Comment::create(['name' => 'Bob', 'content' => 'Hi', 'parent_id' => $post->id, 'owner' => 'plugins/comments', 'status' => CommentStatus::Approved]);
 
-    expect($pending->status)->toBe(Comment::PENDING)
+    expect($pending->status)->toBe(CommentStatus::Pending)
         ->and(Comment::pluck('id')->all())->toBe([$approved->id])
         ->and($approved->url())->toBe($post->url()."#comment-$approved->id")
         ->and($pending->url())->toBeNull();
@@ -42,7 +43,7 @@ test('comments are pending until approved, and only approved ones are found', fu
 
 test('comments are not served as pages, whatever their status', function () {
     $post = Entry::factory()->published()->create(['type' => 'post']);
-    $comment = Comment::create(['name' => 'Ada', 'content' => 'Hello', 'parent_id' => $post->id, 'owner' => 'plugins/comments', 'status' => Comment::APPROVED]);
+    $comment = Comment::create(['name' => 'Ada', 'content' => 'Hello', 'parent_id' => $post->id, 'owner' => 'plugins/comments', 'status' => CommentStatus::Approved]);
 
     get("/comments/$comment->slug")->assertNotFound();
 });
@@ -78,14 +79,14 @@ test('lets moderators add, approve and filter comments in the JSON API', functio
 
     $id = postJson(route('api.entries.store', 'comment'), ['name' => 'Ada', 'content' => 'Hello', 'parent_id' => $post->id, 'meta' => ['author_email' => 'ada@example.com']])
         ->assertCreated()
-        ->assertJsonPath('data.status', Comment::PENDING)
+        ->assertJsonPath('data.status', CommentStatus::Pending)
         ->assertJsonPath('data.content', 'Hello')
         ->assertJsonPath('data.parent_id', $post->id)
         ->assertJsonPath('data.meta.author_email', 'ada@example.com')
         ->json('data.id');
 
-    getJson(route('api.entries.index', ['comment', 'status' => Comment::PENDING]))->assertJsonPath('data.*.id', [$id]);
-    patchJson(route('api.entries.update', ['comment', $id]), ['status' => Comment::APPROVED])->assertOk();
+    getJson(route('api.entries.index', ['comment', 'status' => CommentStatus::Pending]))->assertJsonPath('data.*.id', [$id]);
+    patchJson(route('api.entries.update', ['comment', $id]), ['status' => CommentStatus::Approved])->assertOk();
 
     expect(Comment::pluck('id')->all())->toBe([$id]);
     getJson(route('api.entries.index', ['comment', 'status' => 'publish']))->assertJsonValidationErrors('status');

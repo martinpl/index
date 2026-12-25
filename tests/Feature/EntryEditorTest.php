@@ -71,7 +71,7 @@ test('adds an entry with blocks and goes on to edit it', function () {
     expect($entry->only(['name', 'slug', 'status', 'user_id', 'owner']))->toBe([
         'name' => 'About us',
         'slug' => 'about-us',
-        'status' => EntryStatus::Draft->value,
+        'status' => EntryStatus::Draft,
         'user_id' => $user->id,
         'owner' => 'core',
     ])->and($entry->content->map(fn (Block $block): array => [$block->type(), $block->data])->all())->toBe([
@@ -99,7 +99,7 @@ test('edits the blocks of a draft entry', function () {
         ->call('moveBlock', 'second', 0)
         ->call('duplicateBlock', 'first')
         ->call('removeBlock', 'heading')
-        ->set('values.status', EntryStatus::Publish->value)
+        ->set('values.status', EntryStatus::Publish)
         ->call('save')
         ->assertHasNoErrors();
 
@@ -108,7 +108,7 @@ test('edits the blocks of a draft entry', function () {
     expect($content->map->type()->all())->toBe(['paragraph', 'paragraph', 'paragraph'])
         ->and($content->pluck('data.text')->all())->toBe(['Second', 'First', 'First'])
         ->and($content->pluck('id')->unique())->toHaveCount(3)
-        ->and($entry->fresh()->status)->toBe(EntryStatus::Publish->value);
+        ->and($entry->fresh()->status)->toBe(EntryStatus::Publish);
 
     $editor->assertSet('blocks', $content->map->toArray()->all());
 });

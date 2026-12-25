@@ -76,9 +76,11 @@ class Term extends Model
     }
 
     /**
-     * Called after this class is registered as a term type.
+     * Called after this class is registered as a term type, with its attributes.
+     *
+     * @param  array{key: string, owner: string, ...}  $type
      */
-    public static function registered(): void
+    public static function registered(array $type): void
     {
         //
     }

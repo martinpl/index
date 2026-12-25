@@ -222,7 +222,7 @@ test('deletes the selected files from the disk', function () {
 test('shows where the edited file is used, linking to the entries and settings choosing it, marking trashed entries', function () {
     $file = File::factory()->create();
     $about = Entry::factory()->create(['type' => 'page', 'name' => 'About us', 'content' => [['type' => 'image', 'data' => ['file' => $file->id]]]]);
-    $news = Entry::factory()->create(['type' => 'page', 'name' => 'Old news', 'status' => EntryStatus::Trash->value]);
+    $news = Entry::factory()->create(['type' => 'page', 'name' => 'Old news', 'status' => EntryStatus::Trash]);
     $news->setMeta('thumbnail', $file->id, 'core');
     Setting::set('site_logo', $file->id, 'core', autoload: true);
 

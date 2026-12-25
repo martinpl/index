@@ -53,7 +53,7 @@ abstract class Type
         ];
 
         $this->registered($this->types[$key]);
-        $this->types[$key]['model']::registered();
+        $this->types[$key]['model']::registered($this->types[$key]);
     }
 
     /**

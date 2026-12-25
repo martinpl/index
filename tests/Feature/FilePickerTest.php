@@ -106,7 +106,7 @@ test('image blocks show the chosen image of the library', function () {
         ->call('addBlock', 'image')
         ->assertSeeLivewire('file-picker')
         ->set('blocks.0.data.file', $file->id)
-        ->set('values.status', EntryStatus::Publish->value)
+        ->set('values.status', EntryStatus::Publish)
         ->call('save')
         ->assertHasNoErrors();
 

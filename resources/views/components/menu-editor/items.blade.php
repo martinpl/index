@@ -6,7 +6,6 @@
 @props(['branches', 'parent', 'moves', 'itemEntries'])
 
 @php
-    use App\Enums\EntryStatus;
     use App\Facades\EntryType;
 @endphp
 
@@ -44,7 +43,7 @@
                         <x-lucide-grip-vertical class="size-4" />
                     </span>
                     <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ $title }}</span>
-                    @if ($entry && $entry->status !== EntryStatus::Publish->value)
+                    @if ($entry && ! $entry->isPublic())
                         <x-ui.badge variant="outline" class="shrink-0">{{ __('Not published') }}</x-ui.badge>
                     @endif
                     <x-ui.badge variant="secondary" class="shrink-0">
@@ -101,7 +100,7 @@
                         <p class="text-muted-foreground text-sm sm:col-span-2">
                             @if (! $entry)
                                 {{ __('The entry was deleted, so the item is not shown.') }}
-                            @elseif ($entry->status !== EntryStatus::Publish->value)
+                            @elseif (! $entry->isPublic())
                                 {{ __('Leads to :entry, shown once it is published.', ['entry' => $entry->name]) }}
                             @endif
                         </p>

@@ -104,7 +104,7 @@ class MenuRequest extends FormRequest
                 "$itemPath.label" => ["required_without:$itemPath.entry", 'nullable', 'string', 'max:255'],
                 "$itemPath.url" => ["required_without:$itemPath.entry", 'nullable', 'string', 'max:2048', new SafeUrl],
                 // Entries that are drafts stay in the menu, shown once they are published.
-                "$itemPath.entry" => ['nullable', 'integer', Rule::exists(Entry::class, 'id')->whereIn('status', [EntryStatus::Publish->value, EntryStatus::Draft->value])],
+                "$itemPath.entry" => ['nullable', 'integer', Rule::exists(Entry::class, 'id')->whereNot('status', EntryStatus::Trash)->whereNotIn('type', EntryType::internal()->keys()->all())],
                 "$itemPath.children" => ['sometimes', 'list'],
                 ...$this->itemRules(is_array($item) ? $item['children'] ?? null : null, "$itemPath.children"),
             ];

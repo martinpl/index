@@ -72,7 +72,7 @@ test('trashing a section hides it wherever it is shown until it is restored', fu
 
     $sectionsPage->set('tab', 'trash')->call('runAction', 'restore', $section->id);
 
-    expect($section->refresh()->status)->toBe(EntryStatus::Internal->value);
+    expect($section->refresh()->status)->toBe(EntryStatus::Internal);
     get($page->url())->assertOk()->assertSee('Join us');
 });
 

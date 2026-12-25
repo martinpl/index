@@ -4,17 +4,16 @@ namespace App\Entries;
 
 use App\Blocks\BlockCollection;
 use App\Blocks\Content;
-use App\Enums\EntryStatus;
 use App\Facades\EntryFeature;
 use App\Facades\Filter;
 use App\Facades\Layouts;
 use App\Listing\Action;
 use App\Models\Entry;
+use App\Models\InternalEntry;
 use App\Schema\Select;
 use Database\Factories\LayoutFactory;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 
@@ -30,7 +29,7 @@ use Illuminate\Support\HtmlString;
  * @property BlockCollection $content
  */
 #[UseFactory(LayoutFactory::class)]
-class Layout extends Entry
+class Layout extends InternalEntry
 {
     public static string $type = 'layout';
 
@@ -38,11 +37,6 @@ class Layout extends Entry
      * The slug of the layout showing the entries that choose no other.
      */
     const DEFAULT = 'default';
-
-    protected $attributes = [
-        'status' => EntryStatus::Internal->value,
-        'order' => 0,
-    ];
 
     /**
      * Listed under the appearance of the site, by those who may manage its themes.
@@ -60,10 +54,8 @@ class Layout extends Entry
      * edited ones, letting users reset these, and start a new layout from the one added by the theme or a plugin that the
      * editor is opened `from`, so saving it keeps the edits as a layout of the same slug.
      */
-    public static function registered(): void
+    public static function registered(array $type): void
     {
-        $type = static::$type;
-
         EntryFeature::register('layout', ['schema' => fn (): array => [
             Select::make('layout')
                 ->label(__('Layout'))
@@ -74,15 +66,15 @@ class Layout extends Entry
                 ->accessor(set: fn (Entry $entry, ?string $layout, string $owner) => $entry->setMeta('layout', $layout === static::DEFAULT ? null : $layout, $owner)),
         ], 'position' => 5], 'core');
 
-        Filter::add("entries.$type.records", fn (): Collection => static::listed());
+        Filter::add("entries.{$type['key']}.records", fn (): Collection => static::listed());
 
-        Filter::add("entries.$type.states", fn (array $states, Layout $layout): array => [
+        Filter::add("entries.{$type['key']}.states", fn (array $states, Layout $layout): array => [
             ...$states,
             'default_layout' => when($layout->slug === static::DEFAULT && ! $layout->trashed(), __('Default')),
             'edited' => when($layout->isEdited(), __('Edited')),
         ]);
 
-        Filter::add("entries.$type.actions", fn (array $actions): array => [
+        Filter::add("entries.{$type['key']}.actions", fn (array $actions): array => [
             ...$actions,
             Action::make('reset')
                 ->label(__('Reset'))
@@ -93,19 +85,9 @@ class Layout extends Entry
                 ->successMessage(fn (Collection $layouts): string => trans_choice(':count layout reset.|:count layouts reset.', $layouts->count())),
         ]);
 
-        Filter::add("entry.$type.new", fn (Layout $layout, array $query): Layout => is_string($query['from'] ?? null)
+        Filter::add("entry.{$type['key']}.new", fn (Layout $layout, array $query): Layout => is_string($query['from'] ?? null)
             ? Layouts::make($query['from']) ?? $layout
             : $layout);
-    }
-
-    protected static function booted(): void
-    {
-        parent::booted();
-
-        // Replaces the scope to published entries, as layouts are internal entries.
-        static::addGlobalScope('published', function (Builder $query): void {
-            $query->where($query->qualifyColumn('status'), EntryStatus::Internal);
-        });
     }
 
     /**

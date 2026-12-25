@@ -57,18 +57,18 @@ class Page extends Entry
         ];
     }
 
-    public static function registered(): void
+    public static function registered(array $type): void
     {
         static::registerRole('home', 'Home page');
         static::registerRole(static::NOT_FOUND, 'Page not found');
 
-        Filter::add('entries.'.static::$type.'.states', fn (array $states, Page $page): array => [
+        Filter::add("entries.{$type['key']}.states", fn (array $states, Page $page): array => [
             ...$states,
             'page_role' => ($name = static::roles()[$page->role()] ?? null) ? __($name) : null,
             'edited' => when($page->isEdited(), __('Edited')),
         ]);
 
-        Filter::add('entries.'.static::$type.'.actions', fn (array $actions): array => [
+        Filter::add("entries.{$type['key']}.actions", fn (array $actions): array => [
             ...$actions,
             Action::make('reset')
                 ->label(__('Reset'))
@@ -79,14 +79,14 @@ class Page extends Entry
                 ->successMessage(fn (Collection $pages): string => trans_choice(':count page reset.|:count pages reset.', $pages->count())),
         ]);
 
-        Filter::add('entries.'.static::$type.'.tabs', fn (array $tabs): array => PageTemplates::list()->isEmpty() ? $tabs : [
+        Filter::add("entries.{$type['key']}.tabs", fn (array $tabs): array => PageTemplates::list()->isEmpty() ? $tabs : [
             ...$tabs,
             Tab::make('templates')
                 ->label(__('Templates'))
                 ->query(fn (Builder|Collection $pages): Collection => static::templates()),
         ]);
 
-        Filter::add('entry.'.static::$type.'.new', fn (Page $page, array $query): Page => is_string($query['from'] ?? null)
+        Filter::add("entry.{$type['key']}.new", fn (Page $page, array $query): Page => is_string($query['from'] ?? null)
             ? PageTemplates::make($query['from']) ?? $page
             : $page);
     }

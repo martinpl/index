@@ -2,12 +2,12 @@
 
 namespace App\Entries;
 
-use App\Enums\EntryStatus;
 use App\Facades\Filter;
 use App\Facades\ImageSizes;
 use App\Jobs\GenerateImageSizes;
 use App\Models\Entry;
 use App\Models\FileUsage;
+use App\Models\InternalEntry;
 use App\Terms\FileFolder;
 use Database\Factories\FileFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -31,7 +31,7 @@ use Illuminate\Support\HtmlString;
  * @method static Builder<static> inFolder(FileFolder|int|null $folder)
  */
 #[UseFactory(FileFactory::class)]
-class File extends Entry
+class File extends InternalEntry
 {
     public static string $type = 'file';
 
@@ -75,11 +75,6 @@ class File extends Entry
      */
     const CENTRE = ['x' => 50, 'y' => 50];
 
-    protected $attributes = [
-        'status' => EntryStatus::Internal->value,
-        'order' => 0,
-    ];
-
     /**
      * @return array<string, string>
      */
@@ -107,9 +102,9 @@ class File extends Entry
      * Describe files in the JSON API by their type, size and alternative text, giving images the `img` tag `@image` renders as
      * their content, or the URLs and dimensions of their sizes when the request asks for them with `content=structure`.
      */
-    public static function registered(): void
+    public static function registered(array $type): void
     {
-        Filter::add('api.entry.'.static::$type, fn (array $data, File $file, Request $request): array => [
+        Filter::add("api.entry.{$type['key']}", fn (array $data, File $file, Request $request): array => [
             ...$data,
             'content' => match (true) {
                 $request->query('content') === 'structure' => $file->sizes(),
@@ -123,16 +118,6 @@ class File extends Entry
             'height' => $file->height(),
             'alt' => $file->alt(),
         ]);
-    }
-
-    protected static function booted(): void
-    {
-        parent::booted();
-
-        // Replaces the scope to published entries, as files are internal entries.
-        static::addGlobalScope('published', function (Builder $query): void {
-            $query->where($query->qualifyColumn('status'), EntryStatus::Internal);
-        });
     }
 
     /**

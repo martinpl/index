@@ -31,7 +31,7 @@ test('stores files in the file library by month under a URL-friendly version of 
 
     expect($file->only(['type', 'status', 'slug', 'name', 'user_id', 'owner']))->toBe([
         'type' => 'file',
-        'status' => EntryStatus::Internal->value,
+        'status' => EntryStatus::Internal,
         'slug' => 'my-holiday-photo',
         'name' => 'My Holiday Photo',
         'user_id' => $user->id,

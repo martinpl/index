@@ -6,6 +6,7 @@ use App\Models\Entry;
 use App\Models\Setting;
 use App\Models\User;
 use Comments\Entries\Comment;
+use Comments\Enums\CommentStatus;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -42,7 +43,7 @@ test('guests post comments awaiting moderation, leaving their email', function (
         ->assertDontSee('Nice post');
 
     $comment = Comment::withAnyStatus()->sole();
-    expect($comment)->toMatchArray(['name' => 'Ada', 'content' => 'Nice post', 'parent_id' => $post->id, 'user_id' => null, 'status' => Comment::PENDING])
+    expect($comment)->toMatchArray(['name' => 'Ada', 'content' => 'Nice post', 'parent_id' => $post->id, 'user_id' => null, 'status' => CommentStatus::Pending->value])
         ->and($comment->authorEmail())->toBe('ada@example.com');
 });
 

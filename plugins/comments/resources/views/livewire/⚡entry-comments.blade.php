@@ -4,6 +4,7 @@ use App\Models\Entry;
 use App\Models\User;
 use Comments\CommentsServiceProvider;
 use Comments\Entries\Comment;
+use Comments\Enums\CommentStatus;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\ComponentAttributeBag;
@@ -92,7 +93,7 @@ new class extends Component
             'content' => $validated['text'],
             'parent_id' => $this->entryId,
             'user_id' => $user?->id,
-            'status' => $this->isApprovedRightAway($user) ? Comment::APPROVED : Comment::PENDING,
+            'status' => $this->isApprovedRightAway($user) ? CommentStatus::Approved : CommentStatus::Pending,
             'owner' => CommentsServiceProvider::owner(),
         ]);
 

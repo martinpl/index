@@ -15,7 +15,7 @@ class MenuFactory extends Factory
     protected $model = Menu::class;
 
     /**
-     * @return array{type: string, status: string, slug: string, name: string, content: list<array{label: string, url: string, children: list<array<string, mixed>>}>, user_id: null, parent_id: null, order: int, owner: string}
+     * @return array{type: string, status: EntryStatus, slug: string, name: string, content: list<array{label: string, url: string, children: list<array<string, mixed>>}>, user_id: null, parent_id: null, order: int, owner: string}
      */
     public function definition(): array
     {
@@ -23,7 +23,7 @@ class MenuFactory extends Factory
 
         return [
             'type' => Menu::$type,
-            'status' => EntryStatus::Internal->value,
+            'status' => EntryStatus::Internal,
             'slug' => Str::slug($name),
             'name' => $name,
             'content' => [['label' => 'Home', 'url' => '/', 'children' => []]],
@@ -37,7 +37,7 @@ class MenuFactory extends Factory
     public function trashed(): static
     {
         return $this->state(fn (): array => [
-            'status' => EntryStatus::Trash->value,
+            'status' => EntryStatus::Trash,
         ]);
     }
 }

@@ -4,9 +4,10 @@ namespace Comments\Entries;
 
 use App\Facades\EntryType;
 use App\Models\Entry;
+use App\Models\InternalEntry;
 use App\Schema\Text;
 use Closure;
-use Illuminate\Database\Eloquent\Builder;
+use Comments\Enums\CommentStatus;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -20,19 +21,9 @@ use Illuminate\Validation\Rule;
  *
  * @property string|null $content
  */
-class Comment extends Entry
+class Comment extends InternalEntry
 {
     public static string $type = 'comment';
-
-    const PENDING = 'pending';
-
-    const APPROVED = 'approved';
-
-    const SPAM = 'spam';
-
-    protected $attributes = [
-        'status' => self::PENDING,
-    ];
 
     /**
      * @return array<string, string>
@@ -46,7 +37,7 @@ class Comment extends Entry
      * Listed and moderated on the page of the comments, whose menu item counts the pending ones, without an editor, as visitors
      * post them on the site.
      *
-     * @return array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string|null, menu_position?: int, menu_badge?: Closure(): int}
+     * @return array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string|null, menu_position?: int, menu_badge?: Closure(): int, statuses?: class-string<CommentStatus>}
      */
     public static function config(): array
     {
@@ -56,6 +47,7 @@ class Comment extends Entry
             'editor' => null,
             'menu_position' => 20,
             'menu_badge' => static::pendingCount(...),
+            'statuses' => CommentStatus::class,
         ];
     }
 
@@ -69,16 +61,6 @@ class Comment extends Entry
                 ->label(__('Email'))
                 ->rules('email', 'max:255'),
         ];
-    }
-
-    /**
-     * Comments are pending until approved, or marked as spam, besides the trash.
-     *
-     * @return list<string>
-     */
-    public function statuses(): array
-    {
-        return [self::PENDING, self::APPROVED, self::SPAM];
     }
 
     /**
@@ -106,7 +88,7 @@ class Comment extends Entry
      */
     public static function pendingCount(): int
     {
-        return static::query()->withAnyStatus()->where('status', self::PENDING)->count();
+        return static::query()->withAnyStatus()->where('status', CommentStatus::Pending)->count();
     }
 
     /**
@@ -126,16 +108,6 @@ class Comment extends Entry
         return Str::lower(Str::ulid());
     }
 
-    protected static function booted(): void
-    {
-        parent::booted();
-
-        // Replaces the scope to published entries, as the site shows approved comments.
-        static::addGlobalScope('published', function (Builder $query): void {
-            $query->where($query->qualifyColumn('status'), self::APPROVED);
-        });
-    }
-
     /**
      * The entry commented on, whatever its status.
      *
@@ -146,24 +118,19 @@ class Comment extends Entry
         return $this->belongsTo(Entry::class, 'parent_id')->withoutGlobalScope('published');
     }
 
-    public function isInternal(): bool
-    {
-        return true;
-    }
-
     public function isPending(): bool
     {
-        return $this->status === self::PENDING;
+        return $this->status === CommentStatus::Pending;
     }
 
     public function isApproved(): bool
     {
-        return $this->status === self::APPROVED;
+        return $this->status === CommentStatus::Approved;
     }
 
     public function isSpam(): bool
     {
-        return $this->status === self::SPAM;
+        return $this->status === CommentStatus::Spam;
     }
 
     /**
@@ -186,16 +153,16 @@ class Comment extends Entry
 
     public function approve(): bool
     {
-        return $this->update(['status' => self::APPROVED]);
+        return $this->update(['status' => CommentStatus::Approved]);
     }
 
     public function unapprove(): bool
     {
-        return $this->update(['status' => self::PENDING]);
+        return $this->update(['status' => CommentStatus::Pending]);
     }
 
     public function markAsSpam(): bool
     {
-        return $this->update(['status' => self::SPAM]);
+        return $this->update(['status' => CommentStatus::Spam]);
     }
 }

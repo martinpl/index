@@ -1,6 +1,6 @@
 <?php
 
-use App\Enums\EntryStatus;
+use App\Facades\EntryType;
 use App\Facades\TermType;
 use App\Listing\Action;
 use App\Listing\Column;
@@ -131,8 +131,10 @@ new class extends Component
      */
     protected function records(): Builder
     {
+        $statuses = collect(TermType::get($this->type)['entry_types'])->flatMap(EntryType::publicStatuses(...))->unique();
+
         return Term::with('parent')
-            ->withCount(['entries' => fn (Builder $query) => $query->withAnyStatus()->whereIn($query->qualifyColumn('status'), [EntryStatus::Publish, EntryStatus::Internal])])
+            ->withCount(['entries' => fn (Builder $query) => $query->withAnyStatus()->whereIn($query->qualifyColumn('status'), $statuses)])
             ->whereType($this->type);
     }
 

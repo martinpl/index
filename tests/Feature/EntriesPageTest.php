@@ -193,7 +193,7 @@ test('shows the tabs with their counts, hiding empty ones', function () {
     Entry::factory()->create(['type' => 'page', 'user_id' => $user->id]);
 
     entriesPage()
-        ->assertSeeInOrder(['All', '3', 'Mine', '2', 'Published', '2', 'Drafts', '1'])
+        ->assertSeeInOrder(['All', '3', 'Mine', '2', 'Published', '2', 'Draft', '1'])
         ->assertDontSeeHtml('listing-tab-trash');
 
     entriesPage()->set('tab', 'mine')->assertViewHas('listing', fn (array $listing): bool => $listing['records']->total() === 2);
@@ -218,13 +218,13 @@ test('moves an entry to the trash, restores and deletes it', function () {
         ->call('runAction', 'trash', $entry->id)
         ->assertDispatched('toast', title: '1 entry moved to the trash.');
 
-    expect($entry->refresh()->status)->toBe(EntryStatus::Trash->value);
+    expect($entry->refresh()->status)->toBe(EntryStatus::Trash);
 
     entriesPage()
         ->set('tab', 'trash')
         ->call('runAction', 'restore', $entry->id);
 
-    expect($entry->refresh()->status)->toBe(EntryStatus::Draft->value);
+    expect($entry->refresh()->status)->toBe(EntryStatus::Draft);
 
     $entry->delete();
 
@@ -251,7 +251,7 @@ test('runs a bulk action on the selected entries of the type', function () {
         ->assertDontSeeHtml('data-value="trash"');
 
     expect(Entry::withAnyStatus()->where('status', EntryStatus::Trash)->pluck('id')->all())->toBe($pages->pluck('id')->all());
-    assertDatabaseHas('entries', ['id' => $post->id, 'status' => EntryStatus::Draft->value]);
+    assertDatabaseHas('entries', ['id' => $post->id, 'status' => EntryStatus::Draft]);
 });
 
 test('rejects unknown actions and running a single entry action in bulk', function () {

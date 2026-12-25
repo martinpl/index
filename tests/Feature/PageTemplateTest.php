@@ -1,6 +1,7 @@
 <?php
 
 use App\Entries\Page;
+use App\Enums\EntryStatus;
 use App\Facades\PageTemplates;
 use App\Foundation\Theme;
 use App\Models\Entry;
@@ -120,8 +121,8 @@ describe('in the dashboard', function () {
         $listing->call('runAction', 'trash', $page->id)->assertNotDispatched('toast');
         $listing->call('runAction', 'trash', $about->id)->assertDispatched('toast', title: '1 entry moved to the trash.');
 
-        expect($page->fresh()->status)->toBe('publish')
-            ->and($about->fresh()->status)->toBe('trash');
+        expect($page->fresh()->status)->toBe(EntryStatus::Publish)
+            ->and($about->fresh()->status)->toBe(EntryStatus::Trash);
     });
 
     test('the pages offer no templates tab without templates', function () {

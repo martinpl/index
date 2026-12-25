@@ -53,7 +53,7 @@ class EntryRequest extends FormRequest
         $entry = $this->entry();
         $blocks = $this->blocks();
         $model = new ($this->model());
-        $statuses = $model->statuses();
+        $statuses = EntryType::statuses($this->route('type'))->keys()->all();
 
         $rules = [
             'name' => [$entry ? 'sometimes' : 'required', 'string', 'max:255'],

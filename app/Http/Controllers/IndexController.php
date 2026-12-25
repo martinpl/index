@@ -42,7 +42,7 @@ class IndexController extends Controller
         }
 
         return Entry::where('slug', Str::afterLast($path, '/'))
-            ->whereIn('type', EntryType::list()->keys())
+            ->whereIn('type', EntryType::withoutInternal()->keys())
             ->get()
             ->first(fn (Entry $entry): bool => $entry->path() === $path);
     }

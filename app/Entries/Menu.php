@@ -2,14 +2,13 @@
 
 namespace App\Entries;
 
-use App\Enums\EntryStatus;
 use App\Facades\Filter;
 use App\Facades\Menus;
 use App\Models\Entry;
+use App\Models\InternalEntry;
 use App\Rules\SafeUrl;
 use Database\Factories\MenuFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
@@ -27,14 +26,9 @@ use Illuminate\Support\Collection;
  * @property list<array{label?: string|null, url?: string|null, entry?: int|null, children?: list<array<string, mixed>>}>|null $content
  */
 #[UseFactory(MenuFactory::class)]
-class Menu extends Entry
+class Menu extends InternalEntry
 {
     public static string $type = 'menu';
-
-    protected $attributes = [
-        'status' => EntryStatus::Internal->value,
-        'order' => 0,
-    ];
 
     /**
      * @return array<string, string>
@@ -65,22 +59,12 @@ class Menu extends Entry
      * Give menus in the JSON API their items as the site shows them, or as the menu stores them when the request asks for
      * them with `content=structure`.
      */
-    public static function registered(): void
+    public static function registered(array $type): void
     {
-        Filter::add('api.entry.'.static::$type, fn (array $data, Menu $menu, Request $request): array => [
+        Filter::add("api.entry.{$type['key']}", fn (array $data, Menu $menu, Request $request): array => [
             ...$data,
             'content' => $request->query('content') === 'structure' ? $menu->content ?? [] : $menu->items(),
         ]);
-    }
-
-    protected static function booted(): void
-    {
-        parent::booted();
-
-        // Replaces the scope to published entries, as menus are internal entries.
-        static::addGlobalScope('published', function (Builder $query): void {
-            $query->where($query->qualifyColumn('status'), EntryStatus::Internal);
-        });
     }
 
     /**

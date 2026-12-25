@@ -9,6 +9,7 @@ use App\Models\Entry;
 use App\Models\Setting;
 use App\Models\User;
 use Comments\Entries\Comment;
+use Comments\Enums\CommentStatus;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -53,9 +54,9 @@ test('users who cannot moderate comments cannot list them', function () {
 
 test('lists the pending and approved comments with their author and the entry they respond to', function () {
     guestComment(['name' => 'Ada', 'content' => 'Waiting']);
-    guestComment(['name' => 'Bob', 'content' => 'Shown', 'status' => Comment::APPROVED]);
-    guestComment(['name' => 'Spammer', 'content' => 'Buy now', 'status' => Comment::SPAM]);
-    guestComment(['name' => 'Gone', 'content' => 'Trashed', 'status' => EntryStatus::Trash->value]);
+    guestComment(['name' => 'Bob', 'content' => 'Shown', 'status' => CommentStatus::Approved]);
+    guestComment(['name' => 'Spammer', 'content' => 'Buy now', 'status' => CommentStatus::Spam]);
+    guestComment(['name' => 'Gone', 'content' => 'Trashed', 'status' => EntryStatus::Trash]);
 
     get(route('dashboard.entries', 'comment'))->assertOk();
 
@@ -76,26 +77,26 @@ test('approves, unapproves and marks comments as spam', function () {
     commentsPage()
         ->call('runAction', 'approve', $comment->id)
         ->assertDispatched('toast', title: '1 comment approved.');
-    expect($comment->fresh()->status)->toBe(Comment::APPROVED);
+    expect($comment->fresh()->status)->toBe(CommentStatus::Approved);
 
     commentsPage()->call('runAction', 'unapprove', $comment->id);
-    expect($comment->fresh()->status)->toBe(Comment::PENDING);
+    expect($comment->fresh()->status)->toBe(CommentStatus::Pending);
 
     commentsPage()->call('runAction', 'spam', $comment->id);
-    expect($comment->fresh()->status)->toBe(Comment::SPAM);
+    expect($comment->fresh()->status)->toBe(CommentStatus::Spam);
 
     commentsPage()->set('tab', 'spam')->call('runAction', 'delete', $comment->id);
     expect(Comment::withAnyStatus()->find($comment->id))->toBeNull();
 });
 
 test('trashed comments are restored as pending', function () {
-    $comment = guestComment(['status' => Comment::APPROVED]);
+    $comment = guestComment(['status' => CommentStatus::Approved]);
 
     commentsPage()->call('runAction', 'trash', $comment->id);
     expect($comment->fresh()->trashed())->toBeTrue();
 
     commentsPage()->set('tab', 'trash')->call('runAction', 'restore', $comment->id);
-    expect($comment->fresh()->status)->toBe(Comment::PENDING);
+    expect($comment->fresh()->status)->toBe(CommentStatus::Pending);
 });
 
 test('links to the comments from the dashboard menu, but not to adding one', function () {
@@ -107,9 +108,9 @@ test('links to the comments from the dashboard menu, but not to adding one', fun
 test('counts only the pending comments in the dashboard menu', function () {
     guestComment();
     guestComment();
-    guestComment(['status' => Comment::APPROVED]);
-    guestComment(['status' => Comment::SPAM]);
-    guestComment(['status' => EntryStatus::Trash->value]);
+    guestComment(['status' => CommentStatus::Approved]);
+    guestComment(['status' => CommentStatus::Spam]);
+    guestComment(['status' => EntryStatus::Trash]);
 
     expect(DashboardMenu::tree()->firstWhere('key', 'entries.comment')['badge'])->toBe(2);
 });

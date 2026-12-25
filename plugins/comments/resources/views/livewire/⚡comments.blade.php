@@ -7,6 +7,7 @@ use App\Listing\Listing;
 use App\Listing\Tab;
 use App\Listing\WithListing;
 use Comments\Entries\Comment;
+use Comments\Enums\CommentStatus;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -50,11 +51,11 @@ new class extends Component
     protected function tabs(): array
     {
         return [
-            Tab::make('all')->label(__('All'))->query(fn (Builder $comments) => $comments->whereIn('status', [Comment::PENDING, Comment::APPROVED])),
-            Tab::make('pending')->label(__('Pending'))->query(fn (Builder $comments) => $comments->where('status', Comment::PENDING)),
-            Tab::make('approved')->label(__('Approved'))->query(fn (Builder $comments) => $comments->where('status', Comment::APPROVED)),
-            Tab::make('spam')->label(__('Spam'))->query(fn (Builder $comments) => $comments->where('status', Comment::SPAM)),
-            Tab::make('trash')->label(__('Trash'))->query(fn (Builder $comments) => $comments->where('status', EntryStatus::Trash->value)),
+            Tab::make('all')->label(__('All'))->query(fn (Builder $comments) => $comments->whereIn('status', [CommentStatus::Pending, CommentStatus::Approved])),
+            Tab::make('pending')->label(__('Pending'))->query(fn (Builder $comments) => $comments->where('status', CommentStatus::Pending)),
+            Tab::make('approved')->label(__('Approved'))->query(fn (Builder $comments) => $comments->where('status', CommentStatus::Approved)),
+            Tab::make('spam')->label(__('Spam'))->query(fn (Builder $comments) => $comments->where('status', CommentStatus::Spam)),
+            Tab::make('trash')->label(__('Trash'))->query(fn (Builder $comments) => $comments->where('status', EntryStatus::Trash)),
         ];
     }
 

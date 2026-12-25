@@ -38,7 +38,7 @@ test('duplicates the entry as a draft with its content, meta and terms', functio
         'type' => 'page',
         'name' => 'About us (copy)',
         'slug' => 'about-us-copy',
-        'status' => EntryStatus::Draft->value,
+        'status' => EntryStatus::Draft,
         'order' => 3,
         'owner' => 'core',
     ])
@@ -46,5 +46,5 @@ test('duplicates the entry as a draft with its content, meta and terms', functio
         ->and($copy->excerpt())->toBe('Who we are, in short.')
         ->and($copy->meta->first()->owner)->toBe('plugins/seo')
         ->and($copy->terms()->pluck('terms.id')->all())->toBe([$category->id])
-        ->and($entry->fresh()->status)->toBe(EntryStatus::Publish->value);
+        ->and($entry->fresh()->status)->toBe(EntryStatus::Publish);
 });

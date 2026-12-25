@@ -7,6 +7,8 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+use function Illuminate\Support\enum_value;
+
 #[Signature('entry:get {entry : The ID of the entry}')]
 #[Description('Gets an entry')]
 class EntryGetCommand extends Command
@@ -24,7 +26,7 @@ class EntryGetCommand extends Command
         $this->table(['field', 'value'], [
             ['id', $entry->id],
             ['type', $entry->type],
-            ['status', $entry->status],
+            ['status', enum_value($entry->status)],
             ['slug', $entry->slug],
             ['name', $entry->name],
             ['content', $entry->content],

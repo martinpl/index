@@ -104,7 +104,7 @@ test('adds a menu of links and entries, nesting items under the item above them,
 
     $editor->assertRedirect(route('dashboard.entries.edit', ['menu', $menu]));
     expect($menu->only(['status', 'name', 'slug', 'user_id', 'owner']))->toBe([
-        'status' => EntryStatus::Internal->value,
+        'status' => EntryStatus::Internal,
         'name' => 'Main menu',
         'slug' => 'main-menu',
         'user_id' => auth()->id(),
@@ -194,7 +194,7 @@ test('removes items with the items nested under them', function () {
 
 test('validates the name and the items, which link to a URL the site may link to or to an entry served on the site', function () {
     $section = Section::factory()->create();
-    $trashed = Entry::factory()->create(['type' => 'page', 'status' => EntryStatus::Trash->value]);
+    $trashed = Entry::factory()->create(['type' => 'page', 'status' => EntryStatus::Trash]);
 
     menuEditor()
         ->set('items', [

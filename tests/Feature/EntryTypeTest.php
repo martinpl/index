@@ -1,6 +1,7 @@
 <?php
 
 use App\Entries\Page;
+use App\Enums\EntryStatus;
 use App\Facades\EntryType;
 use App\Models\Entry;
 use App\Models\Term;
@@ -40,6 +41,7 @@ test('registers an entry type from a class', function () {
         'menu_badge' => null,
         'api' => true,
         'features' => ['thumbnail', 'excerpt', 'layout'],
+        'statuses' => [EntryStatus::Draft, EntryStatus::Publish],
         'model' => Product::class,
         'owner' => 'core',
     ]);

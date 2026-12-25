@@ -3,6 +3,7 @@
 use App\Entries\Layout;
 use App\Entries\Section;
 use App\Enums\EntryStatus;
+use App\Enums\EntryStatusContract;
 use App\Facades\Action;
 use App\Facades\EntryType;
 use App\Facades\Filter;
@@ -52,13 +53,24 @@ class ApiReply extends Entry
     }
 }
 
+enum ApiTicketStatus: string implements EntryStatusContract
+{
+    case Open = 'open';
+    case Closed = 'closed';
+
+    public function config(): array
+    {
+        return ['public' => $this === self::Open];
+    }
+}
+
 class ApiTicket extends Entry
 {
     public static string $type = 'ticket';
 
-    public function statuses(): array
+    public static function config(): array
     {
-        return ['open', 'closed'];
+        return ['statuses' => ApiTicketStatus::class];
     }
 }
 
@@ -192,7 +204,7 @@ test('adds an entry with its blocks, terms and meta, authored by the user of the
 
     $entry = Entry::whereType('post')->sole();
 
-    $response->assertCreated()
+    $response->assertCreated()->assertJsonPath('data.order', 0)
         ->assertJsonPath('data.id', $entry->id)
         ->assertJsonPath('data.meta.excerpt', 'A short summary.');
 
@@ -295,7 +307,7 @@ test('updates only the given values of an entry', function () {
 
     expect($entry)
         ->name->toBe('New')
-        ->status->toBe('draft')
+        ->status->toBe(EntryStatus::Draft)
         ->and($entry->content->sole()->data)->toBe(['text' => 'Keep me.'])
         ->and($entry->terms->modelKeys())->toEqualCanonicalizing([$newCategory->id, $tag->id])
         ->and($entry->excerpt())->toBe('Keep this too.');
@@ -406,5 +418,5 @@ test('keeps internal entries internal, even when given an empty status', functio
     patchJson(route('api.entries.update', [Section::$type, $section]), ['status' => ''])
         ->assertJsonValidationErrors(['status' => 'must be missing']);
 
-    expect($section->fresh()->status)->toBe(EntryStatus::Internal->value);
+    expect($section->fresh()->status)->toBe(EntryStatus::Internal);
 });
