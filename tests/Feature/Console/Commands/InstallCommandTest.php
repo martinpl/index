@@ -4,8 +4,10 @@ use App\Entries\Page;
 use App\Facades\Role;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 use function Pest\Laravel\artisan;
 use function Pest\Laravel\assertDatabaseCount;
@@ -15,6 +17,15 @@ beforeEach(function () {
     foreach (Schema::getTableListing() as $table) {
         Schema::drop($table);
     }
+
+    $this->environmentPath = storage_path('framework/testing/install-'.Str::random());
+    File::ensureDirectoryExists($this->environmentPath);
+    app()->useEnvironmentPath($this->environmentPath);
+    config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+});
+
+afterEach(function () {
+    File::deleteDirectory($this->environmentPath);
 });
 
 test('runs migrations and installs a site on an empty database', function () {
@@ -56,4 +67,32 @@ test('generates and shows the admin password when none is given', function () {
         ->assertSuccessful();
 
     expect(User::sole()->hasRole('administrator'))->toBeTrue();
+});
+
+test('creates the environment file with an application key when both are missing', function () {
+    config(['app.key' => '']);
+    app()->instance('env', 'production');
+
+    artisan('index:install', ['--name' => 'My site', '--domain' => 'example.com', '--admin-name' => 'Taylor', '--admin-email' => 'taylor@example.com'])
+        ->assertSuccessful();
+
+    expect(config('app.key'))->toStartWith('base64:')
+        ->and(File::get(app()->environmentFilePath()))->toContain('APP_KEY='.config('app.key')."\n", 'DB_CONNECTION=');
+});
+
+test('adds an application key to an existing environment file', function () {
+    config(['app.key' => '']);
+    File::put(app()->environmentFilePath(), "APP_NAME=Mine\nAPP_KEY=\n");
+
+    artisan('index:install', ['--name' => 'My site', '--domain' => 'example.com', '--admin-name' => 'Taylor', '--admin-email' => 'taylor@example.com'])
+        ->assertSuccessful();
+
+    expect(File::get(app()->environmentFilePath()))->toBe("APP_NAME=Mine\nAPP_KEY=".config('app.key')."\n");
+});
+
+test('leaves the environment file alone when an application key is set', function () {
+    artisan('index:install', ['--name' => 'My site', '--domain' => 'example.com', '--admin-name' => 'Taylor', '--admin-email' => 'taylor@example.com'])
+        ->assertSuccessful();
+
+    expect(File::exists(app()->environmentFilePath()))->toBeFalse();
 });

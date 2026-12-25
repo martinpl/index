@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\EnsureAppKey;
 use App\Actions\InstallSite;
 use App\Concerns\ProfileValidationRules;
 use App\Models\Site;
@@ -23,9 +24,11 @@ class InstallCommand extends Command
 {
     use ProfileValidationRules;
 
-    public function handle(InstallSite $installSite): int
+    public function handle(InstallSite $installSite, EnsureAppKey $ensureAppKey): int
     {
-        $exitCode = $this->call('migrate');
+        $isFresh = $ensureAppKey();
+
+        $exitCode = $this->call('migrate', ['--force' => $isFresh]);
         if ($exitCode !== self::SUCCESS) {
             return $exitCode;
         }

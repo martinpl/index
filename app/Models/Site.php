@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\SQLiteDatabaseDoesNotExistException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +49,22 @@ class Site extends Model
                 Storage::disk(File::DISK)->deleteDirectory($site->filesDirectory());
             }
         });
+    }
+
+    /**
+     * Whether any site exists. An unreachable database still throws, rather than passing for a missing installation.
+     */
+    public static function isInstalled(): bool
+    {
+        try {
+            return Schema::hasTable('sites') && static::query()->exists();
+        } catch (QueryException $exception) {
+            if ($exception->getPrevious() instanceof SQLiteDatabaseDoesNotExistException) {
+                return false;
+            }
+
+            throw $exception;
+        }
     }
 
     public static function current(): ?static

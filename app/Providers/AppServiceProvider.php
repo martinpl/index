@@ -12,6 +12,7 @@ use App\Entries\Layout;
 use App\Entries\Menu;
 use App\Entries\Page;
 use App\Entries\Section;
+use App\Exceptions\SiteNotInstalledException;
 use App\Facades\Action as ActionFacade;
 use App\Facades\BlockType as BlockTypeFacade;
 use App\Facades\EntryFeature as EntryFeatureFacade;
@@ -304,12 +305,17 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Mount the site matching the request and make it current, before any middleware runs.
+     * Without any site installed, the installer responds instead.
      */
     protected function bootRequestSite(): void
     {
-        $site = Site::findForRequest($this->app['request']);
+        $site = rescue(fn (): ?Site => Site::findForRequest($this->app['request']), report: false);
 
-        abort_unless($site, 404);
+        if (! $site) {
+            throw_unless(Site::isInstalled(), SiteNotInstalledException::class);
+
+            abort(404);
+        }
 
         $site->mount($this->app['request'])->makeCurrent();
     }
