@@ -48,6 +48,7 @@
                                         @endif
                                         <span>{{ $item['title'] }}</span>
                                     </x-ui.sidebar-menu-button>
+                                    <x-menu-badge :$item />
                                     @if ($children->isNotEmpty())
                                         <div @class([
                                             'grid',
@@ -62,6 +63,7 @@
                                                                 :is-active="$child['active']"
                                                             >
                                                                 <span>{{ $child['title'] }}</span>
+                                                                <x-menu-badge :item="$child" class="static ms-auto" />
                                                             </x-ui.sidebar-menu-sub-button>
                                                         </x-ui.sidebar-menu-sub-item>
                                                     @endforeach

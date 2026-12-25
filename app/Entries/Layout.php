@@ -5,10 +5,9 @@ namespace App\Entries;
 use App\Blocks\BlockCollection;
 use App\Blocks\Content;
 use App\Enums\EntryStatus;
-use App\Facades\EntryType;
+use App\Facades\EntryFeature;
 use App\Facades\Filter;
 use App\Facades\Layouts;
-use App\Facades\Metabox;
 use App\Listing\Action;
 use App\Models\Entry;
 use App\Schema\Select;
@@ -56,34 +55,24 @@ class Layout extends Entry
     }
 
     /**
-     * Let the editors of the entries served on the site choose their layout, list the layouts added
-     * by the theme and plugins along with the saved ones, marking the default and the edited ones, letting users reset
-     * these, and start a new layout from the one added by the theme or a plugin that the editor is opened `from`,
-     * so saving it keeps the edits as a layout of the same slug.
+     * Let the editors of the entries of the types with the `layout` feature choose their layout, choosing the default one
+     * storing none, list the layouts added by the theme and plugins along with the saved ones, marking the default and the
+     * edited ones, letting users reset these, and start a new layout from the one added by the theme or a plugin that the
+     * editor is opened `from`, so saving it keeps the edits as a layout of the same slug.
      */
     public static function registered(): void
     {
         $type = static::$type;
 
-        Metabox::register('layout', [
-            'schema' => fn (): array => [
-                Select::make('layout')
-                    ->label(__('Layout'))
-                    ->description(__('The blocks shown around the content, like a navbar and a footer.'))
-                    ->options(fn (): array => static::available()->map(fn (Layout $layout): string => $layout->name)->all())
-                    ->visible(fn (): bool => static::available()->isNotEmpty())
-                    ->view('block-editor.layout-picker'),
-            ],
-            'values' => fn (?Entry $entry): array => ['layout' => static::namedOrDefault($entry?->getMeta('layout'))?->slug],
-            'save' => function (Entry $entry, array $values): void {
-                filled($values['layout']) && $values['layout'] !== static::DEFAULT
-                    ? $entry->setMeta('layout', $values['layout'], 'core')
-                    : $entry->forgetMeta('layout');
-            },
-            'with' => ['title' => 'Layout', 'seamless' => true],
-            'location' => fn (): array => EntryType::locationsWithFeature('layout'),
-            'position' => 5,
-        ], 'core');
+        EntryFeature::register('layout', ['schema' => fn (): array => [
+            Select::make('layout')
+                ->label(__('Layout'))
+                ->description(__('The blocks shown around the content, like a navbar and a footer.'))
+                ->live()
+                ->view('block-editor.layout-picker')
+                ->options(fn (): array => static::available()->map(fn (Layout $layout): string => $layout->name)->all())
+                ->accessor(set: fn (Entry $entry, ?string $layout, string $owner) => $entry->setMeta('layout', $layout === static::DEFAULT ? null : $layout, $owner)),
+        ], 'position' => 5], 'core');
 
         Filter::add("entries.$type.records", fn (): Collection => static::listed());
 
@@ -177,14 +166,14 @@ class Layout extends Entry
     }
 
     /**
-     * The layout chosen in the layout metabox among the given values of the metaboxes of an editor, or null when the editor
-     * shows no layout metabox, like the editors of internal entries.
+     * The layout chosen among the given values of an editor, or null when the entry type has no layout,
+     * like internal ones.
      *
-     * @param  array<string, array<string, mixed>>  $metaboxes
+     * @param  array<string, mixed>  $values
      */
-    public static function chosenIn(array $metaboxes): ?Layout
+    public static function chosenIn(array $values): ?Layout
     {
-        return array_key_exists('layout', $metaboxes) ? static::namedOrDefault($metaboxes['layout']['layout'] ?? null) : null;
+        return array_key_exists('layout', $values) ? static::namedOrDefault($values['layout']) : null;
     }
 
     /**

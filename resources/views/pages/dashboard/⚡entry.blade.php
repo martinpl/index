@@ -6,7 +6,7 @@ use App\Enums\EntryStatus;
 use App\Facades\BlockType;
 use App\Facades\EntryType;
 use App\Facades\Filter;
-use App\Facades\Metabox;
+use App\Facades\Meta;
 use App\Facades\TermType;
 use App\Models\Entry;
 use App\Models\Term;
@@ -15,6 +15,7 @@ use App\Schema\Select;
 use App\Schema\Text;
 use App\Schema\WithSchema;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -44,13 +45,6 @@ new class extends Component
      */
     public array $terms = [];
 
-    /**
-     * The values of the fields of the metaboxes, keyed by metabox and field name.
-     *
-     * @var array<string, array<string, mixed>>
-     */
-    public array $metaboxes = [];
-
     public function mount(string $type, ?string $entry = null): void
     {
         abort_unless(EntryType::has($type), 404);
@@ -60,13 +54,12 @@ new class extends Component
         $this->type = $type;
         $this->record = $entry ? Entry::withAnyStatus()->whereType($type)->findOrFail($entry) : null;
 
-        $filled = $this->record ?? Filter::apply(['entry.new', "entry.$type.new"], new ($this->model()), request()->query());
+        $filled = $this->record ?? Filter::apply(['entry.new', "entry.$type.new"], new ($this->model())(['type' => $type]), request()->query());
 
         $this->name = $filled->name ?? '';
-        $this->fillValues($filled->only(['slug', 'status']));
+        $this->fillEntryValues($filled);
         $this->fillBlocks($filled->content ?? []);
         $this->fillTerms();
-        $this->fillMetaboxes($this->record ?? $filled);
     }
 
     public function booted(): void
@@ -83,9 +76,9 @@ new class extends Component
 
         try {
             $this->validate(
-                Filter::apply(['entry.rules', "entry.{$this->type}.rules"], ['name' => ['required', 'string', 'max:255'], ...$form->getRules('values'), ...$this->blockRules(), ...$this->termRules(), ...$this->metaboxRules()], $this->record, $this->blocks),
+                Filter::apply(['entry.rules', "entry.{$this->type}.rules"], ['name' => ['required', 'string', 'max:255'], ...$form->getRules('values'), ...$this->blockRules(), ...$this->termRules()], $this->record, $this->blocks),
                 [],
-                ['name' => __('title'), ...$form->getValidationAttributes('values'), ...$this->blockValidationAttributes(), ...$this->termValidationAttributes(), ...$this->metaboxValidationAttributes()],
+                ['name' => __('title'), ...$form->getValidationAttributes('values'), ...$this->blockValidationAttributes(), ...$this->termValidationAttributes()],
             );
         } catch (ValidationException $exception) {
             $this->selectInvalidBlock(array_keys($exception->errors()));
@@ -93,20 +86,20 @@ new class extends Component
             throw $exception;
         }
 
+        $values = $form->cast($this->values);
         $entry = $saveEntry($this->record ?? new ($this->model())(['type' => $this->type, 'user_id' => Auth::id(), 'owner' => 'core']), [
             'name' => $this->name,
-            ...$form->cast($this->values),
+            ...Arr::only($values, ['slug', 'status']),
+            'meta' => Arr::except($values, ['slug', 'status']),
             'blocks' => $this->blocks,
             'terms' => $this->termTypes()->map(fn (array $termType): array => array_map(intval(...), $this->terms[$termType['key']] ?? []))->all(),
-            'metaboxes' => $this->metaboxKeys()->mapWithKeys(fn (string $key): array => [$key => $this->metaboxes[$key] ?? []])->all(),
         ]);
         $typeName = __(EntryType::get($this->type)['name']);
 
         if ($this->record) {
-            $this->fillValues($this->record->only(['slug', 'status']));
+            $this->fillEntryValues($this->record);
             $this->fillBlocks($this->record->content);
             $this->fillTerms();
-            $this->fillMetaboxes($this->record);
 
             $this->dispatch('toast', type: 'success', title: __(':type updated.', ['type' => $typeName]));
 
@@ -183,42 +176,11 @@ new class extends Component
     }
 
     /**
-     * The keys of the metaboxes the editor shows that have a schema.
-     *
-     * @return Collection<int, string>
+     * Fill the status, slug and meta from the entry being edited, or from the new one being added.
      */
-    protected function metaboxKeys(): Collection
+    protected function fillEntryValues(Entry $entry): void
     {
-        return Metabox::for(['entry', "entry.$this->type"])
-            ->filter(fn (array $metabox): bool => filled(Metabox::schema($metabox['key'])))
-            ->keys();
-    }
-
-    /**
-     * Fill the values of the metaboxes from the entry being edited, or from the new one being added, unsaved,
-     * as the `entry.new` filters fill it, like a page started from one the theme added for a role.
-     */
-    protected function fillMetaboxes(Entry $entry): void
-    {
-        $this->metaboxes = $this->metaboxKeys()
-            ->mapWithKeys(fn (string $key): array => [$key => Metabox::values($key, $entry)])
-            ->all();
-    }
-
-    /**
-     * @return array<string, list<mixed>>
-     */
-    protected function metaboxRules(): array
-    {
-        return $this->metaboxKeys()->flatMap(fn (string $key): array => Metabox::form($key)->getRules("metaboxes.$key"))->all();
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    protected function metaboxValidationAttributes(): array
-    {
-        return $this->metaboxKeys()->flatMap(fn (string $key): array => Metabox::form($key)->getValidationAttributes("metaboxes.$key"))->all();
+        $this->fillValues([...$entry->metaValues(), ...$entry->only(['slug', 'status'])]);
     }
 
     /**
@@ -236,6 +198,7 @@ new class extends Component
             Text::make('slug')
                 ->label(__('Slug'))
                 ->rules('alpha_dash', 'lowercase', 'max:255', Rule::unique(Entry::class, 'slug')->where('type', $this->type)->ignore($this->record)),
+            ...Meta::group(EntryType::metaLocations($this->type))->getSchema(),
         ];
     }
 
@@ -283,7 +246,7 @@ new class extends Component
         </div>
     </aside>
 
-    <x-block-editor.preview :$blocks :$blockTypes :$selectedBlock :$metaboxes class="mx-auto w-full" />
+    <x-block-editor.preview :$blocks :$blockTypes :$selectedBlock :$values class="mx-auto w-full" />
 
     <aside class="border-l">
         <div class="flex flex-col gap-4 p-4 xl:sticky xl:top-26 xl:max-h-[calc(100svh-4rem)] xl:overflow-y-auto">
@@ -305,8 +268,6 @@ new class extends Component
                 <x-block-editor.settings :$blocks :$blockTypes :$selectedBlock />
             @else
                 <x-schema :$schema :$values />
-
-                <x-metaboxes :location="['entry', 'entry.'.$type]" :arguments="[$record]" :values="$metaboxes" />
             @endif
         </div>
     </aside>

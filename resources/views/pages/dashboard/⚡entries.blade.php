@@ -80,7 +80,7 @@ new class extends Component
                 ->sortable()
                 ->searchable()
                 ->hideable(false)
-                ->url(fn (Entry $entry): string => $entry->editUrl())
+                ->url(fn (Entry $entry): ?string => $entry->editUrl())
                 ->states(fn (Entry $entry): array => Filter::apply(['entry.states', "entries.{$this->type}.states"], [
                     'draft' => when($entry->status === EntryStatus::Draft->value && $this->tab !== 'draft', __('Draft')),
                 ], $entry)),
@@ -102,8 +102,8 @@ new class extends Component
             Action::make('edit')
                 ->label(__('Edit'))
                 ->icon('lucide-pencil')
-                ->visible(fn (Entry $entry): bool => ! $entry->trashed())
-                ->url(fn (Entry $entry): string => $entry->editUrl()),
+                ->visible(fn (Entry $entry): bool => ! $entry->trashed() && $entry->editUrl())
+                ->url(fn (Entry $entry): ?string => $entry->editUrl()),
             Action::make('duplicate')
                 ->label(__('Duplicate'))
                 ->icon('lucide-copy')

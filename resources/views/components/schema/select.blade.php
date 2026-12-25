@@ -1,5 +1,7 @@
 @props(['field', 'path', 'value' => null])
 
+@php($attributes = $attributes->merge([$field->isLive() ? 'wire:model.live' : 'wire:model' => $path]))
+
 <x-ui.field>
     <x-ui.field-label :for="$field->id($path)">{{ $field->getLabel() }}</x-ui.field-label>
     @if ($field->isSearchable())
@@ -9,10 +11,10 @@
             :value="$value ?? ''"
             :placeholder="$field->placeholder ?? __('Select an option')"
             width="w-full"
-            wire:model="{{ $path }}"
+            {{ $attributes }}
         />
     @else
-        <x-ui.select :id="$field->id($path)" :value="$value ?? ''" wire:model="{{ $path }}">
+        <x-ui.select :id="$field->id($path)" :value="$value ?? ''" {{ $attributes }}>
             <x-ui.select-trigger class="w-full" :aria-label="$field->getLabel()">
                 <x-ui.select-value :placeholder="$field->placeholder ?? __('Select an option')" />
             </x-ui.select-trigger>

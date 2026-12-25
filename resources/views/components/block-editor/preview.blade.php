@@ -1,11 +1,11 @@
-@props(['blocks', 'blockTypes', 'selectedBlock' => null, 'metaboxes' => []])
+@props(['blocks', 'blockTypes', 'selectedBlock' => null, 'values' => []])
 
 @php
     use App\Entries\Layout;
     use App\Facades\BlockType;
     use Illuminate\Support\Str;
 
-    [$before, $contentBlock, $after] = Layout::chosenIn($metaboxes)?->aroundContent() ?? [[], null, []];
+    [$before, $contentBlock, $after] = Layout::chosenIn($values)?->aroundContent() ?? [[], null, []];
 @endphp
 
 <div {{ $attributes->twMerge('canvas z-10') }}>

@@ -3,7 +3,6 @@
 namespace App\Entries;
 
 use App\Facades\Filter;
-use App\Facades\Metabox;
 use App\Facades\PageTemplates;
 use App\Listing\Action;
 use App\Listing\Tab;
@@ -42,23 +41,26 @@ class Page extends Entry
         return ['slug' => '', 'icon' => 'lucide-file'];
     }
 
+    /**
+     * The role the page is assigned to, rather than stored as its meta, unless the role is no longer registered.
+     */
+    public static function schema(): array
+    {
+        return [
+            Select::make('role')
+                ->label(__('Role'))
+                ->options(fn (): array => array_map(__(...), static::roles()))
+                ->accessor(
+                    get: fn (Page $page): ?string => in_array($role = $page->role(), array_keys(static::roles()), true) ? $role : null,
+                    set: fn (Page $page, ?string $role) => $page->assignRole($role),
+                ),
+        ];
+    }
+
     public static function registered(): void
     {
         static::registerRole('home', 'Home page');
         static::registerRole(static::NOT_FOUND, 'Page not found');
-
-        Metabox::register('page-role', [
-            'schema' => fn (): array => [
-                Select::make('role')
-                    ->label(__('Role'))
-                    ->options(fn (): array => array_map(__(...), static::roles())),
-            ],
-            'values' => fn (?Page $page): array => ['role' => in_array($role = $page?->role(), array_keys(static::roles()), true) ? $role : null],
-            'save' => fn (Entry $entry, array $values) => static::query()->withAnyStatus()->findOrFail($entry->id)->assignRole($values['role']),
-            'with' => ['title' => 'Page role', 'seamless' => true],
-            'location' => 'entry.page',
-            'position' => 0,
-        ], 'core');
 
         Filter::add('entries.'.static::$type.'.states', fn (array $states, Page $page): array => [
             ...$states,
@@ -196,7 +198,7 @@ class Page extends Entry
      * The URL editing the page, which for a page made of a template, without edits yet, starts a new page from the template,
      * assigned to its role.
      */
-    public function editUrl(): string
+    public function editUrl(): ?string
     {
         return $this->exists || ! $this->templateRole
             ? parent::editUrl()

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * A folder of the file library, organizing its files, which are each in one folder at most, and its other folders.
- * The file library manages the folders itself, so the dashboard has no terms page or metabox for them.
+ * The file library manages the folders itself, so the dashboard has no terms page or box in the entry editor for them.
  *
  * Deleting a folder keeps what it holds, moving its files and folders into its parent folder.
  */

@@ -4,10 +4,10 @@ namespace App\Facades;
 
 use Illuminate\Support\Facades\Facade;
 
-class Metabox extends Facade
+class Meta extends Facade
 {
     protected static function getFacadeAccessor(): string
     {
-        return \App\Foundation\Metabox::class;
+        return \App\Foundation\Meta::class;
     }
 }

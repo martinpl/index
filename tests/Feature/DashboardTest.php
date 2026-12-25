@@ -129,6 +129,34 @@ test('the dashboard menu links to listing and adding the entries of a type, befo
     ]);
 });
 
+test('the dashboard menu links only to the listing of an entry type without an editor of its own', function (?string $editor) {
+    EntryType::register('review', ['listing' => 'pages::dashboard.entries', 'editor' => $editor], 'core');
+    $this->actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage']));
+
+    $reviews = DashboardMenu::tree()->firstWhere('key', 'entries.review');
+
+    expect($reviews['url'])->toBe(route('dashboard.entries', 'review'))
+        ->and($reviews['children'])->toBeEmpty();
+})->with([
+    'without an editor' => [null],
+    'listed and added on the same page' => ['pages::dashboard.entries'],
+]);
+
+test('the dashboard menu shows the badge of an entry type', function (int $count, string $badge) {
+    EntryType::register('review', ['label' => 'Review', 'menu_badge' => fn (): int => $count], 'core');
+    $this->actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage']));
+
+    $this->get(route('dashboard.home'))->assertOk()->assertSeeTextInOrder(['Reviews', $badge]);
+})->with([
+    'a few' => [37, '37'],
+    'more than fit' => [120, '99+'],
+]);
+
+test('hides a badge of zero in the dashboard menu', function () {
+    $this->blade('<x-menu-badge :$item />', ['item' => ['key' => 'entries.review', 'badge' => 0]])
+        ->assertSee('display: none');
+});
+
 test('the dashboard menu lists the entry types by their menu position, then by key', function () {
     EntryType::register('post', ['menu_position' => 25], 'core');
     EntryType::register('book', [], 'core');

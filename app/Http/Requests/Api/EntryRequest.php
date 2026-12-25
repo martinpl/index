@@ -2,22 +2,25 @@
 
 namespace App\Http\Requests\Api;
 
-use App\Enums\EntryStatus;
 use App\Facades\BlockType;
 use App\Facades\EntryType;
 use App\Facades\Filter;
-use App\Facades\Metabox;
+use App\Facades\Meta;
 use App\Facades\TermType;
 use App\Models\Entry;
 use App\Models\Term;
+use App\Schema\Field;
+use App\Schema\Group;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 /**
- * Adds or updates an entry through the JSON API, validated like the entry editor validates it: its blocks by the fields of
- * their types, unless its content is not made of blocks, its terms of the term types of its entry type, and the fields of the
- * metaboxes of its editor, through the same `entry.rules` and `entry.{type}.rules` filters. An update only changes what it gives.
+ * Adds or updates an entry through the JSON API, validated like the entry editor validates it: its status by the statuses
+ * of its type, its blocks by the fields of their types, or its content, when it is not made of blocks, and its parent by the
+ * rules of its model, see `Entry::contentRules()`, its terms of the term types of its entry type, and its `meta` by the meta
+ * schemas of its type, see `Meta::register()`, through the same `entry.rules` and `entry.{type}.rules` filters, by which
+ * plugins also take fields of their own, see `SaveEntry`. An update only changes what it gives.
  */
 class EntryRequest extends FormRequest
 {
@@ -49,20 +52,32 @@ class EntryRequest extends FormRequest
     {
         $entry = $this->entry();
         $blocks = $this->blocks();
-        $hasBlocks = (new ($this->model()))->hasBlocks();
+        $model = new ($this->model());
+        $statuses = $model->statuses();
 
         $rules = [
             'name' => [$entry ? 'sometimes' : 'required', 'string', 'max:255'],
             'slug' => ['sometimes', 'nullable', 'alpha_dash', 'lowercase', 'max:255', Rule::unique(Entry::class, 'slug')->where('type', $this->route('type'))->ignore($entry)],
-            'status' => ! EntryType::withoutInternal()->has($this->route('type'))
-                ? ['missing']
-                : ['sometimes', Rule::in([EntryStatus::Draft->value, EntryStatus::Publish->value])],
-            ...($hasBlocks ? $this->blockRules($blocks) : ['blocks' => ['missing']]),
+            'status' => $statuses ? ['sometimes', Rule::in($statuses)] : ['missing'],
+            ...($model->hasBlocks() ? $this->blockRules($blocks) : ['blocks' => ['missing'], ...$this->modelRules('content', $model->contentRules())]),
+            ...$this->modelRules('parent_id', $model->parentRules()),
             ...$this->termRules(),
-            ...$this->metaboxRules(),
+            ...$this->metaRules(),
         ];
 
         return Filter::apply(['entry.rules', "entry.{$this->route('type')}.rules"], $rules, $entry, $blocks);
+    }
+
+    /**
+     * The rules the model of the entry type gives the field, checked by an update only when it changes the field, or none when
+     * the model leaves the field out.
+     *
+     * @param  list<mixed>  $rules
+     * @return array<string, list<mixed>>
+     */
+    protected function modelRules(string $field, array $rules): array
+    {
+        return $rules ? [$field => $this->entry() ? ['sometimes', ...$rules] : $rules] : [];
     }
 
     /**
@@ -82,7 +97,7 @@ class EntryRequest extends FormRequest
             ...$this->termTypes()
                 ->mapWithKeys(fn (array $termType): array => ["terms.{$termType['key']}.*" => mb_strtolower(__($termType['name']))])
                 ->all(),
-            ...$this->metaboxKeys()->flatMap(fn (string $key): array => Metabox::form($key)->getValidationAttributes("metaboxes.$key"))->all(),
+            ...$this->metaGroup()->getValidationAttributes('meta'),
         ];
     }
 
@@ -166,29 +181,24 @@ class EntryRequest extends FormRequest
         ];
     }
 
-    /**
-     * The keys of the metaboxes of the entry editor that have fields.
-     *
-     * @return Collection<int, string>
-     */
-    protected function metaboxKeys(): Collection
+    protected function metaGroup(): Group
     {
-        return Metabox::for(['entry', "entry.{$this->route('type')}"])
-            ->filter(fn (array $metabox): bool => filled(Metabox::schema($metabox['key'])))
-            ->keys();
+        return Meta::group(EntryType::metaLocations($this->route('type')));
     }
 
     /**
+     * The rules of the meta, only given meta the meta schema holds, which an update only changes.
+     *
      * @return array<string, list<mixed>>
      */
-    protected function metaboxRules(): array
+    protected function metaRules(): array
     {
+        $group = $this->metaGroup();
+        $names = array_map(fn (Field $field): string => $field->name, $group->getChildFields());
+
         return [
-            'metaboxes' => ['sometimes', 'array:'.$this->metaboxKeys()->implode(',')],
-            ...$this->metaboxKeys()->flatMap(fn (string $key): array => [
-                "metaboxes.$key" => ['array'],
-                ...Metabox::form($key)->getRules("metaboxes.$key"),
-            ])->all(),
+            ...$group->getRules('meta'),
+            'meta' => ['sometimes', 'array:'.implode(',', $names)],
         ];
     }
 }

@@ -73,6 +73,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->hasMany(UserMeta::class);
     }
 
+    public function metaLocations(): array
+    {
+        return ['user'];
+    }
+
     /**
      * @return HasMany<Entry, $this>
      */

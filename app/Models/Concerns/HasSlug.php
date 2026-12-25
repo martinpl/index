@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 /**
- * Generates the slug from the name when the model is saved without one, unique within its type.
+ * Generates the slug when the model is saved without one, unique within its type, from its name unless the model's
+ * `defaultSlug()` says otherwise.
  */
 trait HasSlug
 {
@@ -15,9 +16,17 @@ trait HasSlug
     {
         static::saving(function (Model $model): void {
             if (blank($model->slug)) {
-                $model->slug = $model->uniqueSlug(Str::slug($model->name));
+                $model->slug = $model->uniqueSlug($model->defaultSlug());
             }
         });
+    }
+
+    /**
+     * The slug the model gets when saved without one, before it is made unique: its name, by default.
+     */
+    public function defaultSlug(): string
+    {
+        return Str::slug($this->name);
     }
 
     /**

@@ -102,7 +102,7 @@ class AdminMenus
             'can' => fn (): bool => Gate::allows('users.manage') || $entryTypes->contains(fn (array $entryType): bool => Gate::allows($entryType['can'])),
         ]);
 
-        foreach ($entryTypes as $entryType) {
+        foreach ($entryTypes->filter(fn (array $entryType): bool => filled($entryType['editor'])) as $entryType) {
             $bar->add("new.{$entryType['key']}", [
                 'title' => __($entryType['name']),
                 'url' => route('dashboard.entries.create', $entryType['key']),
@@ -130,10 +130,10 @@ class AdminMenus
     {
         $bar->add('edit', [
             'title' => fn (): string => __('Edit :type', ['type' => __(EntryType::get(Entry::current()->type)['name'])]),
-            'url' => fn (): string => Entry::current()->editUrl(),
+            'url' => fn (): ?string => Entry::current()->editUrl(),
             'icon' => 'lucide-pencil',
             'position' => 20,
-            'can' => fn (): bool => ($entry = Entry::current()) && Gate::allows(EntryType::get($entry->type)['can']),
+            'can' => fn (): bool => ($entry = Entry::current()) && $entry->editUrl() && Gate::allows(EntryType::get($entry->type)['can']),
         ]);
         $bar->add('edit-layout', [
             'title' => __('Edit Layout'),
@@ -248,11 +248,13 @@ class AdminMenus
                 'icon' => $entryType['icon'],
                 'parent' => $entryType['menu_parent'],
                 'position' => $entryType['menu_position'],
+                'badge' => $entryType['menu_badge'],
                 'can' => $entryType['can'],
             ]);
 
-            // The sidebar nests one level, so an entry type under another item links only to its listing.
-            if (! $entryType['menu_parent'] && $entryType['menu_entry_shortcuts']) {
+            // The sidebar nests one level, so an entry type under another item links only to its listing, like one whose
+            // listing is its editor too, or without one.
+            if (! $entryType['menu_parent'] && $entryType['editor'] && $entryType['editor'] !== $entryType['listing']) {
                 $menu->add("entries.{$entryType['key']}.all", [
                     'title' => __('All :types', ['types' => __(Str::plural($entryType['name']))]),
                     'url' => route('dashboard.entries', $entryType['key']),

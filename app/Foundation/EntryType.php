@@ -3,7 +3,9 @@
 namespace App\Foundation;
 
 use App\Facades\EntryFeature;
+use App\Facades\Meta;
 use App\Models\Entry;
+use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -22,18 +24,20 @@ class EntryType extends Type
     protected array $addedFeatures = [];
 
     /**
-     * The `can` ability allows managing the entries of the type, which the dashboard lists and edits with the
-     * `listing` and `editor` Livewire page components, like the file library. The dashboard menu links to the listing
-     * at its top level, or under the item keyed by `menu_parent`, like `appearance` for layouts, at `menu_position`, entry types
-     * of the same position by key. At the top level, its sub-menu has shortcuts to the listing and to adding an entry, unless
-     * `menu_entry_shortcuts` turns them off, like for menus, which are listed and added on the same page. Without `api`, the
-     * JSON API leaves the entries of the type out. It writes the entries of the others with the fields of the entry editor,
-     * unless they have routes of their own, like files and menus, whose content is not made of blocks, which their models
-     * show in the API through the `api.entry.{type}` filter. `features` turns entry features on, by key, or with the options
-     * they are changed to, keyed by the feature, like `['comments', 'feed' => ['limit' => 20]]`, over the default features of
-     * its model, and off with `false`, like `['thumbnail' => false]`.
+     * The `can` ability allows managing the entries of the type, which the dashboard lists and edits with the `listing` and
+     * `editor` Livewire page components, like the file library, while without an `editor`, like comments, its entries are
+     * neither added nor edited in the dashboard. The dashboard menu links to the listing at its top level, or under the item
+     * keyed by `menu_parent`, like `appearance` for layouts, at `menu_position`, entry types of the same position by key, with
+     * the number `menu_badge` returns beside it, like that of the pending comments. At the top level, its sub-menu has
+     * shortcuts to the listing and to adding an entry, when its editor is a page of its own, unlike for menus, which are listed
+     * and added on the same page. Without `api`, the JSON API leaves the entries of the type out. It writes the entries of the
+     * others with the fields of the entry editor, unless they have routes of their own, like files and menus, whose content is
+     * not made of blocks, which their models show in the API through the `api.entry.{type}` filter. `features` turns entry
+     * features on, by key, or with the options they are changed to, keyed by the feature, like
+     * `['comments', 'feed' => ['limit' => 20]]`, over the default features of its model, and off with `false`, like
+     * `['thumbnail' => false]`.
      *
-     * @param  array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string, menu_parent?: string, menu_position?: int, menu_entry_shortcuts?: bool, api?: bool, features?: array<int|string, string|bool|array<string, mixed>>, model?: class-string<Entry>}  $config
+     * @param  array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string|null, menu_parent?: string, menu_position?: int, menu_badge?: Closure(): int, api?: bool, features?: array<int|string, string|bool|array<string, mixed>>, model?: class-string<Entry>}  $config
      */
     protected function attributes(string $key, array $config): array
     {
@@ -43,13 +47,27 @@ class EntryType extends Type
             'icon' => $config['icon'] ?? 'lucide-file-text',
             'can' => $config['can'] ?? 'entries.manage',
             'listing' => $config['listing'] ?? 'pages::dashboard.entries',
-            'editor' => $config['editor'] ?? 'pages::dashboard.entry',
+            'editor' => array_key_exists('editor', $config) ? $config['editor'] : 'pages::dashboard.entry',
             'menu_parent' => $config['menu_parent'] ?? null,
             'menu_position' => $config['menu_position'] ?? 10,
-            'menu_entry_shortcuts' => $config['menu_entry_shortcuts'] ?? true,
+            'menu_badge' => $config['menu_badge'] ?? null,
             'api' => $config['api'] ?? true,
             'features' => [...($config['model'] ?? $this->model)::defaultFeatures(), ...$config['features'] ?? []],
         ];
+    }
+
+    /**
+     * Register the meta schema of the model of the entry type, shown before the other ones.
+     *
+     * @param  array{key: string, model: class-string<Entry>, owner: string}  $type
+     */
+    protected function registered(array $type): void
+    {
+        Meta::register("entry.{$type['key']}", [
+            'schema' => $type['model']::schema(...),
+            'location' => "entry.{$type['key']}",
+            'position' => 0,
+        ], $type['owner']);
     }
 
     /**
@@ -130,13 +148,14 @@ class EntryType extends Type
     }
 
     /**
-     * The editor locations of the entry types supporting the feature, for the metaboxes of the feature.
+     * The locations of the meta schemas of the entries of the type: the ones of every entry, of the type and of the features
+     * it supports, see `Meta::register()`.
      *
      * @return list<string>
      */
-    public function locationsWithFeature(string $feature): array
+    public function metaLocations(string $key): array
     {
-        return $this->withFeature($feature)->map(fn (array $entryType): string => "entry.{$entryType['key']}")->values()->all();
+        return ['entry', "entry.$key", ...array_map(fn (string $feature): string => "feature.$feature", array_keys($this->features($key)))];
     }
 
     /**

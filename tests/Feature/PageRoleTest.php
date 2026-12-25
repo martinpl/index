@@ -4,9 +4,12 @@ use App\Entries\Page;
 use App\Models\Entry;
 use App\Models\Setting;
 use App\Models\User;
+use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\patchJson;
 
 test('registers page roles', function () {
     Page::registerRole('shop', 'Shop page');
@@ -52,7 +55,7 @@ test('the page editor assigns the page to a role, taking the role from the page 
         ->assertSeeInOrder(['Role', 'Home page'])
         ->assertDontSee('Page role')
         ->set('name', 'Welcome')
-        ->set('metaboxes.page-role.role', 'home')
+        ->set('values.role', 'home')
         ->call('save')
         ->assertHasNoErrors();
 
@@ -61,16 +64,29 @@ test('the page editor assigns the page to a role, taking the role from the page 
     expect(Setting::get('page_roles'))->toBe(['home' => $page->id, 'shop' => $previous->id]);
 
     Livewire::test('pages::dashboard.entry', ['type' => 'page', 'entry' => $previous->id])
-        ->assertSet('metaboxes.page-role.role', null);
+        ->assertSet('values.role', null);
 
     Livewire::test('pages::dashboard.entry', ['type' => 'page', 'entry' => $page->id])
-        ->assertSet('metaboxes.page-role.role', 'home')
-        ->set('metaboxes.page-role.role', 'missing')
+        ->assertSet('values.role', 'home')
+        ->set('values.role', 'missing')
         ->call('save')
-        ->assertHasErrors('metaboxes.page-role.role')
-        ->set('metaboxes.page-role.role', '')
+        ->assertHasErrors('values.role')
+        ->set('values.role', '')
         ->call('save')
         ->assertHasNoErrors();
 
     expect(Setting::get('page_roles'))->toBe(['shop' => $previous->id]);
+});
+
+test('the JSON API gives and takes the role of a page as its meta, assigning it rather than storing it', function () {
+    Sanctum::actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage']));
+    $page = Entry::factory()->published()->create(['type' => 'page']);
+
+    patchJson(route('api.entries.update', ['page', $page]), ['meta' => ['role' => 'missing']])->assertJsonValidationErrors('meta.role');
+    patchJson(route('api.entries.update', ['page', $page]), ['meta' => ['role' => 'home']])->assertOk()->assertJsonPath('data.meta.role', 'home');
+
+    expect(Setting::get('page_roles'))->toBe(['home' => $page->id])
+        ->and($page->hasMeta('role'))->toBeFalse();
+
+    getJson(route('api.entries.show', ['page', $page]))->assertJsonPath('data.meta.role', 'home');
 });

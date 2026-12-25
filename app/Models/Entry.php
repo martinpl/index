@@ -11,6 +11,7 @@ use App\Models\Concerns\BelongsToSite;
 use App\Models\Concerns\HasMeta;
 use App\Models\Concerns\HasOwner;
 use App\Models\Concerns\HasSlug;
+use App\Schema\Component;
 use Database\Factories\EntryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -113,6 +114,16 @@ class Entry extends Model
      * @return array{name?: string, slug?: string}
      */
     public static function config(): array
+    {
+        return [];
+    }
+
+    /**
+     * The meta schema of the entries of the type, see `Meta::register()`, which other ones may add to.
+     *
+     * @return list<Component>
+     */
+    public static function schema(): array
     {
         return [];
     }
@@ -236,11 +247,13 @@ class Entry extends Model
     }
 
     /**
-     * The URL editing the entry in the dashboard.
+     * The URL editing the entry in the dashboard, or null when its type has no editor, like comments.
      */
-    public function editUrl(): string
+    public function editUrl(): ?string
     {
-        return route('dashboard.entries.edit', [$this->type, $this]);
+        return EntryType::get($this->type)['editor'] ?? null
+            ? route('dashboard.entries.edit', [$this->type, $this])
+            : null;
     }
 
     /**
@@ -257,6 +270,39 @@ class Entry extends Model
     public function isInternal(): bool
     {
         return $this->newInstance()->status === EntryStatus::Internal->value;
+    }
+
+    /**
+     * The statuses the entries of the type are given, like drafts and published ones, besides the trash, which the JSON API
+     * sets and filters them by. Internal entries have none, staying internal.
+     *
+     * @return list<string>
+     */
+    public function statuses(): array
+    {
+        return $this->isInternal() ? [] : [EntryStatus::Draft->value, EntryStatus::Publish->value];
+    }
+
+    /**
+     * The rules of the content the JSON API takes for the entries of the type, when it is not made of blocks, like the text of
+     * a comment, or none to leave their content out. An update only needs the content it changes, even when it is required.
+     *
+     * @return list<mixed>
+     */
+    public function contentRules(): array
+    {
+        return [];
+    }
+
+    /**
+     * The rules of the ID of the parent the JSON API takes for the entries of the type, like the entry a comment is on, or none
+     * to leave their parent out. An update only needs the parent it changes, even when it is required.
+     *
+     * @return list<mixed>
+     */
+    public function parentRules(): array
+    {
+        return [];
     }
 
     /**
@@ -307,6 +353,11 @@ class Entry extends Model
     public function excerpt(): ?string
     {
         return $this->getMeta('excerpt');
+    }
+
+    public function metaLocations(): array
+    {
+        return EntryType::metaLocations($this->type ?? static::$type);
     }
 
     /**

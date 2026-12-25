@@ -2,6 +2,10 @@
 
 namespace App\Schema;
 
+use App\Models\Entry;
+use App\Models\Term;
+use App\Models\User;
+use Closure;
 use Illuminate\Contracts\Validation\Rule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Str;
@@ -18,6 +22,16 @@ abstract class Field extends Component
      * @var list<string|ValidationRule|Rule>
      */
     protected array $rules = [];
+
+    /**
+     * Reads the value of the field from a model, instead of its meta, see `accessor()`.
+     */
+    protected ?Closure $get = null;
+
+    /**
+     * Stores the value of the field for a model, instead of as its meta, see `accessor()`.
+     */
+    protected ?Closure $set = null;
 
     final public function __construct(public string $name) {}
 
@@ -115,6 +129,47 @@ abstract class Field extends Component
     public function cast(mixed $value): mixed
     {
         return $value;
+    }
+
+    /**
+     * Read or store the value of the field otherwise than as the meta of the model named after it, like the role a page is
+     * assigned to: `get` reads it from the model, even one being added, and `set` stores the cast value for the model, given
+     * both and the owner of the meta schema holding the field.
+     */
+    public function accessor(?Closure $get = null, ?Closure $set = null): static
+    {
+        $this->get = $get;
+        $this->set = $set;
+
+        return $this;
+    }
+
+    /**
+     * The value of the field for the model: read by its accessor, or the meta of the model named after the field, none for
+     * a model being added.
+     */
+    public function retrieve(Entry|Term|User $model): mixed
+    {
+        if ($this->get) {
+            return ($this->get)($model);
+        }
+
+        return $model->exists ? $model->getMeta($this->name) : null;
+    }
+
+    /**
+     * Store the cast value of the field for the model: by its accessor, or as the meta of the model named after the field,
+     * owned by the given owner, forgetting an empty value.
+     */
+    public function store(Entry|Term|User $model, mixed $value, string $owner): void
+    {
+        if ($this->set) {
+            ($this->set)($model, $value, $owner);
+
+            return;
+        }
+
+        $model->setMeta($this->name, $value, $owner);
     }
 
     /**

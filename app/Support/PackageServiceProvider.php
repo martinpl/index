@@ -17,7 +17,7 @@ use App\Facades\Filter;
 use App\Facades\ImageSizes;
 use App\Facades\Layouts;
 use App\Facades\Menus;
-use App\Facades\Metabox;
+use App\Facades\Meta;
 use App\Facades\PageTemplates;
 use App\Facades\Settings;
 use App\Facades\SiteHealth;
@@ -28,11 +28,11 @@ use App\Notifications\Notice;
 use App\Schema\Component;
 use Closure;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Livewire\Livewire;
 use ReflectionClass;
 
 abstract class PackageServiceProvider extends ServiceProvider
@@ -45,6 +45,19 @@ abstract class PackageServiceProvider extends ServiceProvider
         $file = (new ReflectionClass(static::class))->getFileName();
 
         return Str::of($file)->after(base_path().'/')->explode('/')->take(2)->implode('/');
+    }
+
+    /**
+     * Add the views of the package, in its `resources/views`, under its name, like `comments::blocks.comments`, with the
+     * Livewire components among them in `resources/views/livewire`, like `<livewire:comments::entry-comments />`.
+     */
+    protected function addViews(): void
+    {
+        $name = Str::afterLast(static::owner(), '/');
+        $path = base_path(static::owner().'/resources/views');
+
+        $this->loadViewsFrom($path, $name);
+        Livewire::addNamespace($name, viewPath: "$path/livewire");
     }
 
     /**
@@ -67,12 +80,23 @@ abstract class PackageServiceProvider extends ServiceProvider
     }
 
     /**
+     * Add a schema defining meta of the models of the location, like SEO fields of every `entry` or of the categories,
+     * `term.category`, owned by the package, see `Meta::register()`. Entry types and features of the package bring their own.
+     *
+     * @param  array{schema: Closure(): list<Component>, location?: string|list<string>, position?: int}  $config
+     */
+    protected function addMeta(string $key, array $config): void
+    {
+        Meta::register($key, $config, static::owner());
+    }
+
+    /**
      * Add a feature entry types support, like comments, with its default `options`. Entry types turn it on and off with
      * their `features` config, changing its options, or their models turn it on by default.
      *
-     * @param  array{name?: string, options?: array<string, mixed>}  $config
+     * @param  array{name?: string, options?: array<string, mixed>, schema?: Closure(): list<Component>, position?: int}  $config
      */
-    protected function addEntryFeature(string $key, array $config): void
+    protected function addEntryFeature(string $key, array $config = []): void
     {
         EntryFeature::register($key, $config, static::owner());
     }
@@ -188,14 +212,6 @@ abstract class PackageServiceProvider extends ServiceProvider
         foreach ($pages as $key => $config) {
             Settings::register($key, $config, static::owner());
         }
-    }
-
-    /**
-     * @param  array{render?: Closure(mixed...): (View|Htmlable|string), schema?: Closure(): list<Component>, with?: array<string, mixed>, location?: string|list<string>, can?: string|null, position?: int}  $config
-     */
-    protected function addMetabox(string $key, array $config): void
-    {
-        Metabox::register($key, $config, static::owner());
     }
 
     /**

@@ -2,6 +2,7 @@
 
 use App\Entries\Layout;
 use App\Facades\AdminBar;
+use App\Facades\EntryType;
 use App\Models\Entry;
 use App\Models\Setting;
 use App\Models\User;
@@ -34,6 +35,13 @@ test('the new menu links to adding a user for users who may manage them', functi
     $new = AdminBar::tree()->firstWhere('key', 'new');
 
     expect($new['children']->pluck('url', 'title')->all())->toBe(['User' => route('dashboard.users.create')]);
+});
+
+test('the new menu leaves out the entry types without an editor', function () {
+    EntryType::register('review', ['editor' => null], 'core');
+    actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage']));
+
+    expect(AdminBar::tree()->firstWhere('key', 'new')['children']->pluck('title')->all())->toBe(['Page', 'Section']);
 });
 
 test('the new menu is hidden from users who may manage neither entries nor users', function () {
@@ -93,6 +101,16 @@ describe('on the site', function () {
             ->assertOk()
             ->assertSee('href="'.$page->editUrl().'"', false)
             ->assertDontSee('href="'.$layout->editUrl().'"', false);
+    });
+
+    test('links to editing the shown entry only when its type has an editor', function () {
+        EntryType::register('review', ['editor' => null], 'core');
+        $review = Entry::factory()->published()->create(['type' => 'review']);
+        actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage']));
+
+        get($review->url())
+            ->assertOk()
+            ->assertDontSee('Edit Review');
     });
 
     test('links to editing the shown entry only for users who may manage its type', function () {

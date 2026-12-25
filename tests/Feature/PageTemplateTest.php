@@ -150,7 +150,7 @@ describe('in the dashboard', function () {
             ->assertSet('name', 'Lost')
             ->assertSet('values.slug', 'lost')
             ->assertSet('values.status', 'publish')
-            ->assertSet('metaboxes.page-role.role', Page::NOT_FOUND)
+            ->assertSet('values.role', Page::NOT_FOUND)
             ->assertSee('Nothing here');
 
         $editor->set('blocks.0.data.text', 'Edited')->call('save')->assertHasNoErrors();
@@ -164,7 +164,7 @@ describe('in the dashboard', function () {
         Livewire::withQueryParams(['from' => 'missing'])
             ->test('pages::dashboard.entry', ['type' => 'page'])
             ->assertSet('name', '')
-            ->assertSet('metaboxes.page-role.role', null);
+            ->assertSet('values.role', null);
     });
 });
 

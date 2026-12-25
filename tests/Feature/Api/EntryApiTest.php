@@ -1,14 +1,18 @@
 <?php
 
+use App\Entries\Layout;
 use App\Entries\Section;
 use App\Enums\EntryStatus;
+use App\Facades\Action;
 use App\Facades\EntryType;
 use App\Facades\Filter;
+use App\Facades\Meta;
 use App\Facades\TermType;
 use App\Models\Entry;
 use App\Models\Site;
 use App\Models\Term;
 use App\Models\User;
+use App\Schema\Text;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\assertDatabaseHas;
@@ -25,6 +29,36 @@ class ApiNote extends Entry
     protected function casts(): array
     {
         return [...parent::casts(), 'content' => 'json'];
+    }
+}
+
+class ApiReply extends Entry
+{
+    public static string $type = 'reply';
+
+    protected function casts(): array
+    {
+        return [...parent::casts(), 'content' => 'json'];
+    }
+
+    public function contentRules(): array
+    {
+        return ['required', 'string', 'max:20'];
+    }
+
+    public function parentRules(): array
+    {
+        return ['required', 'integer'];
+    }
+}
+
+class ApiTicket extends Entry
+{
+    public static string $type = 'ticket';
+
+    public function statuses(): array
+    {
+        return ['open', 'closed'];
     }
 }
 
@@ -137,7 +171,7 @@ test('requires the ability of the entry type to add, update or delete entries', 
     deleteJson(route('api.entries.destroy', ['product', $entry]))->assertForbidden();
 });
 
-test('adds an entry with its blocks, terms and metabox values, authored by the user of the token', function () {
+test('adds an entry with its blocks, terms and meta, authored by the user of the token', function () {
     $user = tap(User::factory()->create())->grantAbilities(['entries.manage']);
     $token = $user->createToken('test')->plainTextToken;
     $category = Term::factory()->create(['type' => 'category']);
@@ -151,7 +185,7 @@ test('adds an entry with its blocks, terms and metabox values, authored by the u
             ['type' => 'paragraph', 'data' => ['text' => 'We build Index.']],
         ],
         'terms' => ['category' => [$category->id]],
-        'metaboxes' => ['excerpt' => ['excerpt' => 'A short summary.']],
+        'meta' => ['excerpt' => 'A short summary.'],
         'user_id' => $other->id,
         'owner' => 'plugins/evil',
     ], ['Authorization' => "Bearer $token"]);
@@ -160,7 +194,7 @@ test('adds an entry with its blocks, terms and metabox values, authored by the u
 
     $response->assertCreated()
         ->assertJsonPath('data.id', $entry->id)
-        ->assertJsonPath('data.excerpt', 'A short summary.');
+        ->assertJsonPath('data.meta.excerpt', 'A short summary.');
 
     expect($entry)
         ->name->toBe('Hello world')
@@ -173,7 +207,7 @@ test('adds an entry with its blocks, terms and metabox values, authored by the u
         ->and($entry->excerpt())->toBe('A short summary.');
 });
 
-test('validates the name, slug, status, blocks, terms and metaboxes like the entry editor', function () {
+test('validates the name, slug, status, blocks, terms and meta like the entry editor', function () {
     actingAsManager();
     Entry::factory()->create(['type' => 'post', 'slug' => 'taken']);
     $tag = Term::factory()->create(['type' => 'tag']);
@@ -187,7 +221,7 @@ test('validates the name, slug, status, blocks, terms and metaboxes like the ent
             ['data' => []],
         ],
         'terms' => ['category' => [$tag->id], 'unknown' => [1]],
-        'metaboxes' => ['missing' => []],
+        'meta' => ['missing' => 'Unknown.'],
     ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors([
@@ -199,10 +233,41 @@ test('validates the name, slug, status, blocks, terms and metaboxes like the ent
             'blocks.2.type' => 'The blocks.2.type field is required.',
             'terms',
             'terms.category.0' => 'The selected category is invalid.',
-            'metaboxes',
+            'meta',
         ]);
 
     expect(Entry::withAnyStatus()->count())->toBe(1);
+});
+
+test('shows and updates only registered meta', function () {
+    Meta::register('mood', ['schema' => fn (): array => [Text::make('mood')->rules('max:20')], 'location' => 'entry.post', 'position' => 50], 'plugins/moods');
+    actingAsManager();
+    $entry = Entry::factory()->published()->create(['type' => 'post']);
+    $entry->setMeta('excerpt', 'A summary.', 'core');
+    $entry->setMeta('secret', 'Hidden.', 'plugins/secrets');
+
+    getJson(route('api.entries.show', ['post', $entry]))
+        ->assertJsonPath('data.meta', ['layout' => null, 'thumbnail' => null, 'excerpt' => 'A summary.', 'mood' => null]);
+
+    patchJson(route('api.entries.update', ['post', $entry]), ['meta' => ['mood' => str_repeat('a', 21)]])->assertJsonValidationErrors('meta.mood');
+    patchJson(route('api.entries.update', ['post', $entry]), ['meta' => ['mood' => 'Happy', 'excerpt' => null]])
+        ->assertOk()
+        ->assertJsonPath('data.meta', ['layout' => null, 'thumbnail' => null, 'excerpt' => null, 'mood' => 'Happy']);
+
+    expect($entry->meta()->pluck('owner', 'key')->all())->toHaveCount(2)->toMatchArray(['secret' => 'plugins/secrets', 'mood' => 'plugins/moods']);
+});
+
+test('updates the layout, storing nothing for the default one', function () {
+    Layout::factory()->default()->create();
+    $landing = Layout::factory()->create();
+    actingAsManager();
+    $entry = Entry::factory()->published()->create(['type' => 'post']);
+
+    patchJson(route('api.entries.update', ['post', $entry]), ['meta' => ['layout' => 'missing']])->assertJsonValidationErrors('meta.layout');
+    patchJson(route('api.entries.update', ['post', $entry]), ['meta' => ['layout' => $landing->slug]])->assertJsonPath('data.meta.layout', $landing->slug);
+    patchJson(route('api.entries.update', ['post', $entry]), ['meta' => ['layout' => Layout::DEFAULT]])->assertJsonPath('data.meta.layout', null);
+
+    expect($entry->fresh()->hasMeta('layout'))->toBeFalse();
 });
 
 test('applies the rules plugins add through the entry rules filters', function () {
@@ -279,15 +344,59 @@ test('serves the entries of the requested site, accepting only the tokens of its
     postJson('http://blog.example.com/api/entries/post', ['name' => 'Blog post'], ['Authorization' => "Bearer $token"])->assertCreated();
 });
 
-test('does not give or take blocks for entry types whose content is not made of blocks', function () {
+test('gives the content as it is stored, but takes no blocks, for entry types whose content is not made of blocks', function () {
     EntryType::register(ApiNote::class, [], 'plugins/notes');
     actingAsManager();
     $note = ApiNote::create(['type' => 'note', 'status' => EntryStatus::Publish, 'name' => 'Note', 'content' => ['text' => 'Keep me.'], 'owner' => 'plugins/notes']);
 
-    getJson(route('api.entries.show', ['note', $note]))->assertOk()->assertJsonMissingPath('data.content');
+    getJson(route('api.entries.show', ['note', $note]))->assertOk()->assertJsonPath('data.content', ['text' => 'Keep me.']);
     patchJson(route('api.entries.update', ['note', $note]), ['blocks' => []])->assertJsonValidationErrors(['blocks' => 'must be missing']);
+    patchJson(route('api.entries.update', ['note', $note]), ['content' => ['text' => 'Changed.']])->assertOk();
 
     expect($note->fresh()->content)->toBe(['text' => 'Keep me.']);
+});
+
+test('validates and saves the content and parent by the rules of the model', function () {
+    EntryType::register(ApiReply::class, [], 'plugins/replies');
+    actingAsManager();
+    [$first, $second] = Entry::factory()->published()->count(2)->create(['type' => 'post']);
+
+    postJson(route('api.entries.store', 'reply'), ['name' => 'Ada'])->assertJsonValidationErrors(['content', 'parent_id']);
+    $id = postJson(route('api.entries.store', 'reply'), ['name' => 'Ada', 'content' => 'Hello.', 'parent_id' => $first->id])
+        ->assertCreated()
+        ->assertJsonPath('data.content', 'Hello.')
+        ->json('data.id');
+
+    patchJson(route('api.entries.update', ['reply', $id]), ['content' => ''])->assertJsonValidationErrors('content')->assertJsonMissingValidationErrors('parent_id');
+    patchJson(route('api.entries.update', ['reply', $id]), ['parent_id' => $second->id])
+        ->assertOk()
+        ->assertJsonPath('data.content', 'Hello.')
+        ->assertJsonPath('data.parent_id', $second->id);
+});
+
+test('passes custom fields allowed by plugin rules to the saved action', function () {
+    actingAsManager();
+    Filter::add('entry.post.rules', fn (array $rules): array => [...$rules, 'color' => ['required', 'string']]);
+    $saved = [];
+    Action::add('entry.post.saved', function (Entry $post, array $values) use (&$saved): void {
+        $saved = [$post->id, $values['color']];
+    });
+
+    $id = postJson(route('api.entries.store', 'post'), ['name' => 'Post', 'color' => 'red'])->assertCreated()->json('data.id');
+
+    expect($saved)->toBe([$id, 'red']);
+});
+
+test('sets and filters by the statuses of the entry type', function () {
+    EntryType::register(ApiTicket::class, [], 'plugins/tickets');
+    actingAsManager();
+
+    postJson(route('api.entries.store', 'ticket'), ['name' => 'Bug', 'status' => 'draft'])->assertJsonValidationErrors('status');
+    $id = postJson(route('api.entries.store', 'ticket'), ['name' => 'Bug', 'status' => 'open'])->assertCreated()->json('data.id');
+    patchJson(route('api.entries.update', ['ticket', $id]), ['status' => 'closed'])->assertOk()->assertJsonPath('data.status', 'closed');
+
+    getJson(route('api.entries.index', ['ticket', 'status' => 'closed']))->assertJsonPath('data.*.id', [$id]);
+    getJson(route('api.entries.index', ['ticket', 'status' => 'publish']))->assertJsonValidationErrors('status');
 });
 
 test('keeps internal entries internal, even when given an empty status', function () {

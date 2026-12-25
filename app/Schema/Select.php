@@ -16,6 +16,8 @@ class Select extends Field
 
     protected bool $searchable = false;
 
+    protected bool $live = false;
+
     /**
      * The text shown while no option is chosen, or null for a generic one.
      */
@@ -59,6 +61,21 @@ class Select extends Field
     public function isSearchable(): bool
     {
         return $this->searchable;
+    }
+
+    /**
+     * Send the option as soon as it is chosen, for what the page shows by it, like the layout around the blocks being edited.
+     */
+    public function live(bool $condition = true): static
+    {
+        $this->live = $condition;
+
+        return $this;
+    }
+
+    public function isLive(): bool
+    {
+        return $this->live;
     }
 
     public function getRules(string $path): array

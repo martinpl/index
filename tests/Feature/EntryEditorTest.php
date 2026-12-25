@@ -42,6 +42,15 @@ test('unknown entry types and entries of another type are not found', function (
     get(route('dashboard.entries.edit', ['page', $post]))->assertNotFound();
 });
 
+test('entries of a type without an editor are neither added nor edited in the dashboard', function () {
+    EntryType::register('review', ['editor' => null], 'core');
+    $review = Entry::factory()->create(['type' => 'review']);
+
+    expect($review->editUrl())->toBeNull();
+    get(route('dashboard.entries.create', 'review'))->assertNotFound();
+    get(route('dashboard.entries.edit', ['review', $review]))->assertNotFound();
+});
+
 test('adds an entry with blocks and goes on to edit it', function () {
     $user = auth()->user();
 
@@ -200,7 +209,7 @@ test('cannot add blocks of unregistered types', function () {
     entryEditor()->call('addBlock', 'gallery')->assertNotFound();
 });
 
-test('shows a terms metabox for each term type of the entry type, nesting child terms under their parents', function () {
+test('shows a box of terms for each term type of the entry type, nesting child terms under their parents', function () {
     TermType::register('category', ['entry_types' => ['page'], 'hierarchical' => true], 'core');
     TermType::register('genre', ['entry_types' => ['book']], 'core');
     $news = Term::factory()->create(['name' => 'News']);
@@ -271,16 +280,16 @@ test('saves the chosen thumbnail and the written excerpt, forgetting them once c
     $entry = Entry::factory()->create(['type' => 'page']);
 
     $editor = entryEditor($entry)
-        ->set('metaboxes.thumbnail.thumbnail', $image->id)
-        ->set('metaboxes.excerpt.excerpt', 'Who we are, in short.')
+        ->set('values.thumbnail', $image->id)
+        ->set('values.excerpt', 'Who we are, in short.')
         ->call('save')
         ->assertHasNoErrors();
 
     expect($entry->fresh()->getMeta('thumbnail'))->toBe($image->id)
         ->and($entry->fresh()->getMeta('excerpt'))->toBe('Who we are, in short.');
-    entryEditor($entry)->assertSet('metaboxes.thumbnail.thumbnail', $image->id)->assertSet('metaboxes.excerpt.excerpt', 'Who we are, in short.');
+    entryEditor($entry)->assertSet('values.thumbnail', $image->id)->assertSet('values.excerpt', 'Who we are, in short.');
 
-    $editor->set('metaboxes.thumbnail.thumbnail', null)->set('metaboxes.excerpt.excerpt', '')->call('save')->assertHasNoErrors();
+    $editor->set('values.thumbnail', null)->set('values.excerpt', '')->call('save')->assertHasNoErrors();
 
     expect($entry->fresh()->hasMeta('thumbnail'))->toBeFalse()
         ->and($entry->fresh()->hasMeta('excerpt'))->toBeFalse();
@@ -291,18 +300,18 @@ test('rejects a thumbnail that is not an image and an excerpt that is too long',
 
     entryEditor()
         ->set('name', 'About us')
-        ->set('metaboxes.thumbnail.thumbnail', $document->id)
-        ->set('metaboxes.excerpt.excerpt', str_repeat('a', 1001))
+        ->set('values.thumbnail', $document->id)
+        ->set('values.excerpt', str_repeat('a', 1001))
         ->call('save')
         ->assertHasErrors([
-            'metaboxes.thumbnail.thumbnail' => 'The selected thumbnail is invalid.',
-            'metaboxes.excerpt.excerpt' => 'The excerpt field must not be greater than 1000 characters.',
+            'values.thumbnail' => 'The selected thumbnail is invalid.',
+            'values.excerpt' => 'The excerpt field must not be greater than 1000 characters.',
         ]);
 
     expect(Entry::withAnyStatus()->whereType('page')->exists())->toBeFalse();
 });
 
-test('shows the thumbnail and excerpt metaboxes only in the editors of entries served on the site', function () {
+test('shows the thumbnail and excerpt fields only in the editors of entries served on the site', function () {
     auth()->user()->grantAbilities(['themes.manage']);
 
     entryEditor()->assertSee(['Thumbnail', 'Excerpt']);

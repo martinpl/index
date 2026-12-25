@@ -2,7 +2,6 @@
 
 namespace App\Schema;
 
-use Illuminate\Contracts\Support\MessageBag;
 use Illuminate\Support\Str;
 
 /**
@@ -53,14 +52,5 @@ class Tab extends Layout
     public function id(string $path): string
     {
         return Str::slug(str_replace('.', '-', "$path.tab.$this->key"));
-    }
-
-    /**
-     * Whether any field of the tab, or a value nested in it, has errors among the values at the given path.
-     */
-    public function hasErrors(MessageBag $errors, string $path): bool
-    {
-        return collect($errors->keys())->contains(fn (string $key): bool => collect($this->getFields())
-            ->contains(fn (Field $field): bool => $key === "$path.$field->name" || str_starts_with($key, "$path.$field->name.")));
     }
 }

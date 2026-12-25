@@ -13,7 +13,7 @@ enum FileUsageSource: string
     case Content = 'content';
 
     /**
-     * In a meta of an entry, like its thumbnail, chosen in a metabox.
+     * In a meta of an entry, like its thumbnail, chosen in a field of a meta schema.
      */
     case Meta = 'meta';
 

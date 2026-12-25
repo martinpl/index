@@ -17,7 +17,6 @@ use App\Facades\BlockType as BlockTypeFacade;
 use App\Facades\EntryFeature as EntryFeatureFacade;
 use App\Facades\EntryType as EntryTypeFacade;
 use App\Facades\ImageSizes as ImageSizesFacade;
-use App\Facades\Metabox as MetaboxFacade;
 use App\Facades\Settings as SettingsFacade;
 use App\Facades\TermType as TermTypeFacade;
 use App\Foundation\Action;
@@ -31,7 +30,7 @@ use App\Foundation\Filter;
 use App\Foundation\ImageSizes;
 use App\Foundation\Layouts;
 use App\Foundation\Menus;
-use App\Foundation\Metabox;
+use App\Foundation\Meta;
 use App\Foundation\PageTemplates;
 use App\Foundation\Plugin;
 use App\Foundation\Role;
@@ -95,7 +94,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(AdminBar::class);
         $this->app->singleton(DashboardMenu::class);
         $this->app->singleton(Settings::class);
-        $this->app->singleton(Metabox::class);
+        $this->app->singleton(Meta::class);
         $this->app->singleton(Assets::class);
         $this->app->singleton(Layouts::class);
         $this->app->singleton(Menus::class);
@@ -140,7 +139,6 @@ class AppServiceProvider extends ServiceProvider
         TermTypeFacade::register(FileFolder::class, [], 'core');
 
         $this->registerEntryFeatures();
-        $this->registerEntryMetaboxes();
 
         foreach ([Paragraph::class, Heading::class, Image::class, SectionBlock::class, Content::class] as $block) {
             BlockTypeFacade::register($block, [], 'core');
@@ -191,49 +189,31 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Configure default behaviors for production-ready applications.
-     */
-    /**
-     * The features of core: a layout, a thumbnail and an excerpt, which content entry types have by default, as their
-     * models say, and an RSS feed of the latest entries, which entry types turn on.
+     * The features of core, besides the layout, see `Layout::registered()`: a thumbnail and an excerpt, which content entry
+     * types have by default, as their models say, chosen and written in the editor and stored as meta, and an RSS feed of
+     * the latest entries, which entry types turn on.
      */
     protected function registerEntryFeatures(): void
     {
-        EntryFeatureFacade::register('layout', [], 'core');
-        EntryFeatureFacade::register('thumbnail', [], 'core');
-        EntryFeatureFacade::register('excerpt', [], 'core');
+        EntryFeatureFacade::register('thumbnail', ['schema' => fn (): array => [
+            FilePicker::make('thumbnail')
+                ->label(__('Thumbnail'))
+                ->type('image'),
+        ], 'position' => 30], 'core');
+
+        EntryFeatureFacade::register('excerpt', ['schema' => fn (): array => [
+            Textarea::make('excerpt')
+                ->label(__('Excerpt'))
+                ->description(__('A short summary of the entry, like in lists of entries.'))
+                ->rules('string', 'max:1000'),
+        ], 'position' => 40], 'core');
+
         EntryFeatureFacade::register('feed', ['options' => ['limit' => 10]], 'core');
     }
 
     /**
-     * Let the editors of the entries of the types supporting them choose their thumbnail and write their excerpt, stored as their meta.
+     * Configure default behaviors for production-ready applications.
      */
-    protected function registerEntryMetaboxes(): void
-    {
-        MetaboxFacade::register('thumbnail', [
-            'schema' => fn (): array => [
-                FilePicker::make('thumbnail')
-                    ->label(__('Thumbnail'))
-                    ->type('image'),
-            ],
-            'with' => ['title' => 'Thumbnail', 'seamless' => true],
-            'location' => fn (): array => EntryTypeFacade::locationsWithFeature('thumbnail'),
-            'position' => 30,
-        ], 'core');
-
-        MetaboxFacade::register('excerpt', [
-            'schema' => fn (): array => [
-                Textarea::make('excerpt')
-                    ->label(__('Excerpt'))
-                    ->description(__('A short summary of the entry, like in lists of entries.'))
-                    ->rules('string', 'max:1000'),
-            ],
-            'with' => ['title' => 'Excerpt', 'seamless' => true],
-            'location' => fn (): array => EntryTypeFacade::locationsWithFeature('excerpt'),
-            'position' => 40,
-        ], 'core');
-    }
-
     protected function configureDefaults(): void
     {
         Date::use(CarbonImmutable::class);

@@ -31,14 +31,14 @@ test('entries are edited in the default layout until another is chosen, storing 
     $landing = Layout::factory()->create(['name' => 'Landing']);
     $page = Entry::factory()->create(['type' => 'page']);
 
-    $editor = pageEditor($page)->assertSet('metaboxes.layout.layout', 'default')->assertSee('Landing');
+    $editor = pageEditor($page)->assertSet('values.layout', null)->assertSee('Landing');
 
-    $editor->set('metaboxes.layout.layout', $landing->slug)->call('save')->assertHasNoErrors();
+    $editor->set('values.layout', $landing->slug)->call('save')->assertHasNoErrors();
 
     expect($page->fresh()->getMeta('layout'))->toBe($landing->slug);
-    pageEditor($page)->assertSet('metaboxes.layout.layout', $landing->slug);
+    pageEditor($page)->assertSet('values.layout', $landing->slug);
 
-    $editor->set('metaboxes.layout.layout', 'default')->call('save')->assertHasNoErrors();
+    $editor->set('values.layout', 'default')->call('save')->assertHasNoErrors();
 
     expect($page->fresh()->hasMeta('layout'))->toBeFalse();
 });
@@ -47,7 +47,7 @@ test('adds an entry in the chosen layout', function () {
     Layout::factory()->default()->create();
     $landing = Layout::factory()->create();
 
-    pageEditor()->set('name', 'About')->set('metaboxes.layout.layout', $landing->slug)->call('save')->assertHasNoErrors();
+    pageEditor()->set('name', 'About')->set('values.layout', $landing->slug)->call('save')->assertHasNoErrors();
 
     expect(Entry::withAnyStatus()->whereType('page')->sole()->getMeta('layout'))->toBe($landing->slug);
 });
@@ -58,9 +58,9 @@ test('rejects a layout that is not among the layouts of the site', function () {
     $page = Entry::factory()->create(['type' => 'page']);
 
     pageEditor($page)
-        ->set('metaboxes.layout.layout', $trashed->slug)
+        ->set('values.layout', $trashed->slug)
         ->call('save')
-        ->assertHasErrors(['metaboxes.layout.layout' => 'The selected layout is invalid.']);
+        ->assertHasErrors(['values.layout' => 'The selected layout is invalid.']);
 
     expect($page->fresh()->hasMeta('layout'))->toBeFalse();
 });
@@ -69,7 +69,7 @@ test('offers the layouts added by packages before they are saved with edits, lin
     Layouts::register('default', ['name' => 'Main', 'content' => [['type' => 'content']]], 'themes/acme');
 
     pageEditor()
-        ->assertSet('metaboxes.layout.layout', 'default')
+        ->assertSet('values.layout', null)
         ->assertSee(['Main', route('dashboard.entries.create', ['type' => 'layout', 'from' => 'default'])]);
 
     expect(Layout::withAnyStatus()->count())->toBe(0);
@@ -97,7 +97,7 @@ test('internal entries have no layout in the editor', function () {
 
     $editor = Livewire::test('pages::dashboard.entry', ['type' => 'section', 'entry' => Section::factory()->create()->id]);
 
-    expect($editor->get('metaboxes'))->not->toHaveKey('layout');
+    expect($editor->get('values'))->not->toHaveKey('layout');
     $editor->assertDontSee('Default layout');
 });
 
@@ -120,7 +120,7 @@ test('previews the blocks being edited in the chosen layout, which cannot be int
         'Below the content',
     ]);
 
-    $editor->set('metaboxes.layout.layout', $blank->slug)->assertSee('Page text')->assertDontSee(['Above the content', 'Below the content']);
+    $editor->set('values.layout', $blank->slug)->assertSee('Page text')->assertDontSee(['Above the content', 'Below the content']);
 });
 
 test('previews where layouts show the content of their entries', function () {
@@ -161,6 +161,6 @@ test('links to editing the chosen layout only for users who can manage themes', 
 
     actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage']));
 
-    pageEditor($page)->assertSet('metaboxes.layout.layout', 'default')->assertDontSee(route('dashboard.entries.edit', ['layout', $default]));
+    pageEditor($page)->assertSet('values.layout', null)->assertDontSee(route('dashboard.entries.edit', ['layout', $default]));
     get(route('dashboard.entries.edit', ['layout', $default]))->assertForbidden();
 });

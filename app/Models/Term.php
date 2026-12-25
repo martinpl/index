@@ -238,6 +238,11 @@ class Term extends Model
         return $this->hasMany(TermMeta::class);
     }
 
+    public function metaLocations(): array
+    {
+        return ['term', 'term.'.($this->type ?? static::$type)];
+    }
+
     /**
      * Scope to the terms of the given term type.
      *

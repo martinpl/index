@@ -2,6 +2,9 @@
 
 namespace App\Foundation;
 
+use App\Facades\Meta;
+use App\Schema\Component;
+use Closure;
 use DomainException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -19,8 +22,11 @@ class EntryFeature
     protected array $features = [];
 
     /**
+     * Register a feature, whose `schema` defines meta of the entries of the types supporting it, like their thumbnail, shown by
+     * `position`, see `Meta::register()`.
+     *
      * @param  string  $key  Lowercase words of letters and digits joined by dashes, like `comments`.
-     * @param  array{name?: string, options?: array<string, mixed>}  $config
+     * @param  array{name?: string, options?: array<string, mixed>, schema?: Closure(): list<Component>, position?: int}  $config
      * @param  string  $owner  Same format as the data owner column, e.g. `core` or `plugins/blog`.
      *
      * @throws DomainException When the key is not valid or already registered.
@@ -41,6 +47,14 @@ class EntryFeature
             'options' => $config['options'] ?? [],
             'owner' => $owner,
         ];
+
+        if (isset($config['schema'])) {
+            Meta::register("feature.$key", [
+                'schema' => $config['schema'],
+                'location' => "feature.$key",
+                'position' => $config['position'] ?? 10,
+            ], $owner);
+        }
     }
 
     public function has(string $key): bool

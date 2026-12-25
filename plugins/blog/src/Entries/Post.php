@@ -14,7 +14,7 @@ class Post extends Entry
      */
     public static function config(): array
     {
-        return ['icon' => 'lucide-newspaper', 'features' => ['feed']];
+        return ['icon' => 'lucide-newspaper', 'features' => ['feed', 'comments']];
     }
 
     public static function registered(): void

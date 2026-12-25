@@ -30,7 +30,7 @@ class EntryController extends Controller
         $canManage = $this->authorizeReading($type);
 
         $filters = $request->validate([
-            'status' => [$canManage ? 'nullable' : 'prohibited', Rule::enum(EntryStatus::class)],
+            'status' => [$canManage ? 'nullable' : 'prohibited', Rule::in([...(new ($this->model($type)))->statuses(), EntryStatus::Trash->value])],
             'slug' => ['nullable', 'string'],
             'parent' => ['nullable', 'integer'],
             'term' => ['nullable', 'integer'],
@@ -117,6 +117,16 @@ class EntryController extends Controller
     protected function contentRules(): array
     {
         return ['nullable', Rule::in(['html', 'structure'])];
+    }
+
+    /**
+     * The class of the entries of the type.
+     *
+     * @return class-string<Entry>
+     */
+    protected function model(string $type): string
+    {
+        return EntryType::get($type)['model'];
     }
 
     /**

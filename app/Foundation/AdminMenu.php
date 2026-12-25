@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 abstract class AdminMenu
 {
     /**
-     * @var array<string, array{key: string, title: string|Htmlable|Closure|null, url: string|Closure|null, label: string|null, icon: string|null, parent: string|null, position: int, can: string|Closure|null, align: string}>
+     * @var array<string, array{key: string, title: string|Htmlable|Closure|null, url: string|Closure|null, label: string|null, icon: string|null, parent: string|null, position: int, badge: int|Closure|null, can: string|Closure|null, align: string}>
      */
     protected array $items = [];
 
@@ -27,9 +27,10 @@ abstract class AdminMenu
      * and `align` places a top-level item at the `start` or `end`. An item whose title is Htmlable, such as
      * a view, renders its own markup and needs no `url`. An item without a `url` links to its first visible child, so a
      * menu links to its first page whichever pages the user may see. An item without a title shows only its icon,
-     * so it needs a `label` naming it for assistive technologies.
+     * so it needs a `label` naming it for assistive technologies. The dashboard menu shows the `badge` of an item beside its
+     * title, the number of things waiting for the user there, like pending comments, unless it is zero.
      *
-     * @param  array{title?: string|Htmlable|Closure|null, url?: string|Closure|null, label?: string|null, icon?: string|null, parent?: string|null, position?: int, can?: string|Closure|null, align?: 'start'|'end'}  $item
+     * @param  array{title?: string|Htmlable|Closure|null, url?: string|Closure|null, label?: string|null, icon?: string|null, parent?: string|null, position?: int, badge?: int|Closure(): int|null, can?: string|Closure|null, align?: 'start'|'end'}  $item
      */
     public function add(string $key, array $item): void
     {
@@ -45,6 +46,7 @@ abstract class AdminMenu
             'icon' => $item['icon'] ?? null,
             'parent' => $item['parent'] ?? null,
             'position' => $item['position'] ?? 10,
+            'badge' => $item['badge'] ?? null,
             'can' => $item['can'] ?? null,
             'align' => $item['align'] ?? 'start',
         ];
@@ -68,7 +70,7 @@ abstract class AdminMenu
     /**
      * The items visible to the current user, resolved, sorted by position and nested under their parents.
      *
-     * @return Collection<int, array{key: string, title: string|Htmlable|null, url: string|null, label: string|null, icon: string|null, align: string, active: bool, children: Collection}>
+     * @return Collection<int, array{key: string, title: string|Htmlable|null, url: string|null, label: string|null, icon: string|null, badge: int|null, align: string, active: bool, children: Collection}>
      */
     public function tree(?string $parent = null): Collection
     {
@@ -90,6 +92,7 @@ abstract class AdminMenu
                     'url' => $url,
                     'label' => $item['label'],
                     'icon' => $item['icon'],
+                    'badge' => value($item['badge']),
                     'align' => $item['align'],
                     'active' => $url === request()->url(),
                     'children' => $children,

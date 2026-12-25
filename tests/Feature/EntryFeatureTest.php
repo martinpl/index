@@ -3,7 +3,7 @@
 use App\Entries\Layout;
 use App\Facades\EntryFeature;
 use App\Facades\EntryType;
-use App\Facades\Metabox;
+use App\Facades\Meta;
 use App\Models\Entry;
 
 class FeedOnlyNote extends Entry
@@ -85,11 +85,11 @@ test('entries support the features of their entry type', function () {
         ->and(Entry::factory()->make(['type' => 'page'])->hasFeature('feed'))->toBeFalse();
 });
 
-test('the editor shows the thumbnail and excerpt boxes for the entry types supporting them', function () {
+test('entry types have the layout, thumbnail and excerpt meta of the features they support', function () {
     EntryType::register('note', ['features' => ['excerpt' => false]], 'core');
 
-    expect(Metabox::for('entry.note')->keys())->toContain('thumbnail')->not->toContain('excerpt')
-        ->and(Metabox::for('entry.page')->keys())->toContain('thumbnail', 'excerpt');
+    expect(array_keys(Meta::holders(EntryType::metaLocations('note'))))->toBe(['layout', 'thumbnail'])
+        ->and(array_keys(Meta::holders(EntryType::metaLocations('page'))))->toBe(['role', 'layout', 'thumbnail', 'excerpt']);
 });
 
 test('entries of the types without the layout feature are rendered without a layout', function () {

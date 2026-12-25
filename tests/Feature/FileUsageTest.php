@@ -2,7 +2,8 @@
 
 use App\Entries\File;
 use App\Enums\FileUsageSource;
-use App\Facades\Metabox;
+use App\Facades\EntryType;
+use App\Facades\Meta;
 use App\Models\Entry;
 use App\Models\FileUsage;
 use App\Models\Setting;
@@ -48,6 +49,7 @@ test('records the files chosen in the blocks of an entry, replacing them when it
 });
 
 test('records the files chosen in the meta of an entry, forgetting them with the meta', function () {
+    EntryType::register('post', [], 'core');
     $file = File::factory()->create();
     $entry = Entry::factory()->create();
 
@@ -60,9 +62,10 @@ test('records the files chosen in the meta of an entry, forgetting them with the
     expect(fileUsages())->toBe([]);
 });
 
-test('records the files chosen in groups and repeaters of metaboxes', function () {
+test('records the files chosen in groups and repeaters of the meta schema', function () {
     [$cover, $first, $second] = File::factory()->count(3)->create();
-    Metabox::register('gallery', ['schema' => fn (): array => [
+    EntryType::register('post', [], 'core');
+    Meta::register('gallery', ['schema' => fn (): array => [
         Group::make('gallery')->schema([
             FilePicker::make('cover'),
             Repeater::make('images')->schema([FilePicker::make('image')]),
@@ -79,12 +82,10 @@ test('records the files chosen in groups and repeaters of metaboxes', function (
     ]);
 });
 
-test('does not record meta of the same name as fields of metaboxes storing their values elsewhere', function () {
+test('does not record meta of the same name as fields of the meta schema of other entry types', function () {
     $file = File::factory()->create();
-    Metabox::register('cover', [
-        'schema' => fn (): array => [FilePicker::make('cover')],
-        'save' => fn (): null => null,
-    ], 'plugins/covers');
+    EntryType::register('post', [], 'core');
+    Meta::register('cover', ['schema' => fn (): array => [FilePicker::make('cover')], 'location' => 'entry.page'], 'plugins/covers');
 
     Entry::factory()->create()->setMeta('cover', $file->id, 'plugins/covers');
 
@@ -132,7 +133,8 @@ test('file:scan-usages records again where the files are used, like after a plug
     $entry = Entry::factory()->create(['content' => imageBlocks([$beach->id])]);
     $entry->setMeta('cover', $forest->id, 'plugins/covers');
     FileUsage::record(FileUsageSource::Meta, $entry->id, 'removed', [$forest->id]);
-    Metabox::register('cover', ['schema' => fn (): array => [FilePicker::make('cover')]], 'plugins/covers');
+    EntryType::register('post', [], 'core');
+    Meta::register('cover', ['schema' => fn (): array => [FilePicker::make('cover')]], 'plugins/covers');
 
     artisan('file:scan-usages')->expectsOutput('Recorded 2 file usages.')->assertSuccessful();
 

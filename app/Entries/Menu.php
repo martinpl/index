@@ -48,7 +48,7 @@ class Menu extends Entry
      * Listed at the top level of the dashboard menu, after the sections, without a sub-menu, by those who may manage the themes
      * of the site, in the editor of their items, which opens the first menu of the site and switches to the others or a new one.
      *
-     * @return array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string, menu_position?: int, menu_entry_shortcuts?: bool}
+     * @return array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string, menu_position?: int}
      */
     public static function config(): array
     {
@@ -58,7 +58,6 @@ class Menu extends Entry
             'listing' => 'pages::dashboard.menu',
             'editor' => 'pages::dashboard.menu',
             'menu_position' => 40,
-            'menu_entry_shortcuts' => false,
         ];
     }
 

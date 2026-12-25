@@ -6,7 +6,7 @@ use App\Blocks\BlockCollection;
 use App\Entries\File;
 use App\Enums\FileUsageSource;
 use App\Facades\EntryType;
-use App\Facades\Metabox;
+use App\Facades\Meta;
 use App\Facades\Settings;
 use App\Models\Concerns\BelongsToSite;
 use App\Schema\Field;
@@ -62,15 +62,24 @@ class FileUsage extends Model
     }
 
     /**
-     * Record the files chosen in the meta, by the fields of the metaboxes storing it, or forget them when the meta was deleted.
+     * Record the files chosen in the meta, by the meta schema of the entry type defining it, or forget them when
+     * the meta was deleted.
      */
     public static function recordMeta(EntryMeta $meta): void
     {
         $fileIds = $meta->exists
-            ? array_merge(...array_map(fn (Field $field): array => $field->getFileIds($meta->value), Metabox::fieldsFor($meta->key)))
+            ? static::metaComponent($meta->entry()->withAnyStatus()->value('type'), $meta->key)?->getFileIds($meta->value) ?? []
             : [];
 
         static::record(FileUsageSource::Meta, $meta->entry_id, $meta->key, $fileIds);
+    }
+
+    /**
+     * The component holding the value of the meta of the entries of the type, or null when no meta schema defines it.
+     */
+    protected static function metaComponent(string $type, string $key): ?Field
+    {
+        return Meta::holders(EntryType::metaLocations($type))[$key]['component'] ?? null;
     }
 
     /**
@@ -150,7 +159,7 @@ class FileUsage extends Model
         $entry = $this->entry;
         $field = $this->source === FileUsageSource::Content
             ? __('Content')
-            : (Metabox::fieldsFor((string) $this->key)[0] ?? null)?->getLabel() ?? Str::headline((string) $this->key);
+            : static::metaComponent($entry->type, (string) $this->key)?->getLabel() ?? Str::headline((string) $this->key);
 
         return [
             'title' => $entry->name,
