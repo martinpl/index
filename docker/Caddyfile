@@ -1,0 +1,10 @@
+{$SERVER_NAME::80} {
+	root /app/public
+	encode
+
+	# Only the front controller runs, never a script among uploaded files or the assets of plugins and themes.
+	@scripts path *.php *.php/*
+	error @scripts 404
+
+	php_server
+}

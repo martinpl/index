@@ -1,0 +1,56 @@
+# Runs the site in production. Start or update it with: docker compose pull && docker compose up -d
+#
+# To serve it on a domain over HTTPS, create a `.env` file next to this one with:
+#
+#   APP_URL=https://example.com
+#
+# Behind a proxy that handles HTTPS, also add SERVER_NAME=:80 and TRUSTED_PROXIES with the address of the proxy.
+
+x-app: &app
+    image: ${INDEX_IMAGE:-ghcr.io/martinpl/index:latest}
+    restart: unless-stopped
+    env_file:
+        - path: .env
+          required: false
+    volumes:
+        - storage:/app/storage/app
+        - plugins:/app/plugins
+        - themes:/app/themes
+        - certificates:/data
+
+x-worker: &worker
+    <<: *app
+    # Jobs may run for a minute, and are finished before the workers stop.
+    stop_grace_period: 90s
+    depends_on:
+        web:
+            condition: service_healthy
+
+services:
+    web:
+        <<: *app
+        build: .
+        environment:
+            SERVER_NAME: ${SERVER_NAME:-${APP_URL:-:80}}
+        ports:
+            - "80:80"
+            - "443:443"
+            - "443:443/udp"
+        healthcheck:
+            test: curl -f http://localhost:2019/metrics
+            start_period: 5m
+            start_interval: 2s
+
+    queue:
+        <<: *worker
+        command: php artisan index:queue
+
+    scheduler:
+        <<: *worker
+        command: php artisan index:schedule --work --whisper
+
+volumes:
+    storage:
+    plugins:
+    themes:
+    certificates:

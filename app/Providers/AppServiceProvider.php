@@ -62,6 +62,7 @@ use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Date;
@@ -305,10 +306,13 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Mount the site matching the request and make it current, before any middleware runs.
-     * Without any site installed, the installer responds instead.
+     * Without any site installed, the installer responds instead. Both use the domain and scheme of the request,
+     * so the trusted proxies are set already, which the middleware only does later.
      */
     protected function bootRequestSite(): void
     {
+        $this->app->make(TrustProxies::class)->handle($this->app['request'], fn (): null => null); // TODO
+
         $site = rescue(fn (): ?Site => Site::findForRequest($this->app['request']), report: false);
 
         if (! $site) {

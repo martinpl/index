@@ -59,6 +59,7 @@ beforeEach(function () {
 
 afterEach(function () {
     File::deleteDirectory($this->environmentPath);
+    Request::setTrustedProxies([], Request::getTrustedHeaderSet());
 });
 
 test('shows the installer without an application key, sending other paths to it', function () {
@@ -126,3 +127,19 @@ test('does not install when the environment file cannot be written', function ()
 
     assertDatabaseCount('sites', 0);
 })->skip(fn () => function_exists('posix_getuid') && posix_getuid() === 0, 'Root can write to any file.');
+
+test('uses the scheme and domain told by trusted proxies only', function (?string $proxies, string $url) {
+    config(['trustedproxy.proxies' => $proxies]);
+
+    requestInstaller('POST', 'http://localhost/', $this->form, [
+        'REMOTE_ADDR' => '10.0.0.1',
+        'HTTP_X_FORWARDED_PROTO' => 'https',
+        'HTTP_X_FORWARDED_HOST' => 'example.com',
+        'HTTP_X_FORWARDED_PORT' => '443',
+    ])->assertRedirect($url);
+
+    expect(Site::sole()->domain)->toBe(parse_url($url, PHP_URL_HOST));
+})->with([
+    'trusted' => ['10.0.0.0/8', 'https://example.com/dashboard'],
+    'not trusted' => [null, 'http://localhost/dashboard'],
+]);
