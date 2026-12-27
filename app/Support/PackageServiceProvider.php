@@ -30,10 +30,13 @@ use App\Schema\Component;
 use Closure;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\View\View;
+use Illuminate\Log\Logger;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Livewire\Livewire;
+use Psr\Log\LoggerInterface;
 use ReflectionClass;
 
 abstract class PackageServiceProvider extends ServiceProvider
@@ -59,15 +62,6 @@ abstract class PackageServiceProvider extends ServiceProvider
 
         $this->loadViewsFrom($path, $name);
         Livewire::addNamespace($name, viewPath: "$path/livewire");
-    }
-
-    /**
-     * Start a notification of the package for the notification center of the admin bar, showing the package's name, hidden
-     * while the package is inactive and deleted with it, see `Notice`.
-     */
-    public static function notice(string $title): Notice
-    {
-        return Notice::make($title)->owner(static::owner());
     }
 
     /**
@@ -279,5 +273,27 @@ abstract class PackageServiceProvider extends ServiceProvider
     protected function addHealthInfo(string $key, array $config): void
     {
         SiteHealth::registerInfo($key, $config, static::owner());
+    }
+
+    /**
+     * Start a notification of the package for the notification center of the admin bar, showing the package's name, hidden
+     * while the package is inactive and deleted with it, see `Notice`.
+     */
+    public static function notice(string $title): Notice
+    {
+        return Notice::make($title)->owner(static::owner());
+    }
+
+    /**
+     * Log to the app's log as the package, like `BlogServiceProvider::log()->warning('Feed is down', ['url' => $url])`, so the
+     * logs in the dashboard tell its entries apart and filter them.
+     */
+    public static function log(): LoggerInterface
+    {
+        // A logger of its own, as adding the context to the app's would mark the entries of everyone else too.
+        $logger = Log::driver();
+
+        return (new Logger($logger instanceof Logger ? $logger->getLogger() : $logger, app('events')))
+            ->withContext([...Log::sharedContext(), 'owner' => static::owner()]);
     }
 }

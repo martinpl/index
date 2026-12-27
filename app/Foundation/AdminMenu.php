@@ -26,9 +26,10 @@ abstract class AdminMenu
      * Add an item; `icon` is a Blade component name, `can` an ability or a closure receiving the user,
      * and `align` places a top-level item at the `start` or `end`. An item whose title is Htmlable, such as
      * a view, renders its own markup and needs no `url`. An item without a `url` links to its first visible child, so a
-     * menu links to its first page whichever pages the user may see. An item without a title shows only its icon,
-     * so it needs a `label` naming it for assistive technologies. The dashboard menu shows the `badge` of an item beside its
-     * title, the number of things waiting for the user there, like pending comments, unless it is zero.
+     * menu links to its first page whichever pages the user may see, and is hidden when they may see none. An item without
+     * a title shows only its icon, so it needs a `label` naming it for assistive technologies. The dashboard menu shows the
+     * `badge` of an item beside its title, the number of things waiting for the user there, like pending comments, unless
+     * it is zero.
      *
      * @param  array{title?: string|Htmlable|Closure|null, url?: string|Closure|null, label?: string|null, icon?: string|null, parent?: string|null, position?: int, badge?: int|Closure(): int|null, can?: string|Closure|null, align?: 'start'|'end'}  $item
      */
@@ -98,6 +99,7 @@ abstract class AdminMenu
                     'children' => $children,
                 ];
             })
+            ->reject(fn (array $item): bool => is_null($item['url']) && $item['children']->isEmpty() && ! $item['title'] instanceof Htmlable)
             ->values();
     }
 

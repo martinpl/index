@@ -113,6 +113,14 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Determine if the user may see, download and delete the log files, which every site shares, so only on the main site.
+     */
+    public function canManageLogs(): bool
+    {
+        return Site::current()?->isMain() && $this->can('logs.manage');
+    }
+
+    /**
      * The user's notifications of the app and of the active packages, latest first, in the notifications table of the site, as
      * those of a package are hidden, and left unread, while it is inactive.
      *

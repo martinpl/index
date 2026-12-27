@@ -93,16 +93,13 @@ class AdminMenus
      */
     protected function new(AdminBar $bar): void
     {
-        $entryTypes = EntryType::list();
-
         $bar->add('new', [
             'title' => __('New'),
             'icon' => 'lucide-plus',
             'position' => 10,
-            'can' => fn (): bool => Gate::allows('users.manage') || $entryTypes->contains(fn (array $entryType): bool => Gate::allows($entryType['can'])),
         ]);
 
-        foreach ($entryTypes->filter(fn (array $entryType): bool => filled($entryType['editor'])) as $entryType) {
+        foreach (EntryType::list()->filter(fn (array $entryType): bool => filled($entryType['editor'])) as $entryType) {
             $bar->add("new.{$entryType['key']}", [
                 'title' => __($entryType['name']),
                 'url' => route('dashboard.entries.create', $entryType['key']),
@@ -285,7 +282,6 @@ class AdminMenus
             'title' => __('Appearance'),
             'icon' => 'lucide-paintbrush',
             'position' => 70,
-            'can' => 'themes.manage',
         ]);
         $menu->add('appearance.themes', [
             'title' => __('Themes'),
@@ -344,7 +340,6 @@ class AdminMenus
             'title' => __('Tools'),
             'icon' => 'lucide-wrench',
             'position' => 95,
-            'can' => fn (): bool => Gate::any(['health.manage', 'jobs.manage', 'schedule.manage']),
         ]);
         $menu->add('tools.health', [
             'title' => __('Site Health'),
@@ -366,6 +361,13 @@ class AdminMenus
             'parent' => 'tools',
             'position' => 20,
             'can' => 'schedule.manage',
+        ]);
+        $menu->add('tools.logs', [
+            'title' => __('Logs'),
+            'url' => route('dashboard.logs'),
+            'parent' => 'tools',
+            'position' => 30,
+            'can' => fn (?User $user): ?bool => $user?->canManageLogs(),
         ]);
 
         $pages = $this->settingsPages();

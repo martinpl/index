@@ -3,6 +3,7 @@
 use App\Facades\AdminBar;
 use App\Facades\DashboardMenu;
 use App\Models\User;
+use Illuminate\Support\HtmlString;
 
 use function Pest\Laravel\actingAs;
 
@@ -62,4 +63,15 @@ test('an item without a url links to its first visible child', function () {
     $reports = DashboardMenu::tree()->firstWhere('key', 'reports');
 
     expect($reports['url'])->toBe('/export');
+});
+
+test('an item without a url is hidden when the user may see none of its children', function () {
+    actingAs(User::factory()->create());
+    DashboardMenu::add('reports', ['title' => 'Reports']);
+    DashboardMenu::add('secret', ['title' => 'Secret', 'url' => '/secret', 'parent' => 'reports', 'can' => 'see-secrets']);
+    DashboardMenu::add('greeting', ['title' => new HtmlString('<b>Hello</b>')]);
+
+    expect(DashboardMenu::tree()->pluck('key'))
+        ->toContain('greeting')
+        ->not->toContain('reports', 'tools', 'appearance');
 });

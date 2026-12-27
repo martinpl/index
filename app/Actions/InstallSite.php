@@ -37,7 +37,7 @@ class InstallSite
 
     /**
      * Create the default roles, granting the administrator every core ability, along with managing
-     * the sites on the main site, and making the member, who has none, the role of new users.
+     * the sites and the logs they share on the main site, and making the member, who has none, the role of new users.
      */
     protected function createDefaultRoles(Site $site): void
     {
@@ -55,7 +55,7 @@ class InstallSite
             'jobs.manage',
             'schedule.manage',
             'settings.manage',
-            ...$site->isMain() ? ['sites.manage'] : [],
+            ...$site->isMain() ? ['sites.manage', 'logs.manage'] : [],
         ]);
 
         Setting::set('default_role', 'member', 'core');
