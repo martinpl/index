@@ -8,13 +8,13 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('plugin:deactivate {plugin}')]
-#[Description('Deactivates an installed plugin')]
+#[Description('Deactivates a plugin')]
 class PluginDeactivateCommand extends Command
 {
     public function handle(): int
     {
         $name = $this->argument('plugin');
-        if (! Plugin::isInstalled($name)) {
+        if (! Plugin::isInstalled($name) && ! Plugin::isActive($name) && ! Plugin::hasFailed($name)) {
             $this->error("Plugin [$name] does not exist.");
 
             return self::FAILURE;

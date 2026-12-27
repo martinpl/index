@@ -8,13 +8,13 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('theme:deactivate {theme}')]
-#[Description('Deactivates an installed theme')]
+#[Description('Deactivates a theme')]
 class ThemeDeactivateCommand extends Command
 {
     public function handle(): int
     {
         $name = $this->argument('theme');
-        if (! Theme::isInstalled($name)) {
+        if (! Theme::isInstalled($name) && ! Theme::isActive($name) && ! Theme::hasFailed($name)) {
             $this->error("Theme [$name] does not exist.");
 
             return self::FAILURE;

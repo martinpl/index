@@ -1,7 +1,10 @@
 <?php
 
 use App\Facades\Theme;
+use App\Models\DatabaseNotification;
 use App\Models\Setting;
+use App\Models\Site;
+use App\Models\User;
 use Howdy\HowdyServiceProvider;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
@@ -15,6 +18,7 @@ use function Pest\Laravel\travelTo;
 afterEach(function (): void {
     File::deleteDirectory(base_path('themes/classic'));
     File::deleteDirectory(base_path('themes/minimal'));
+    File::deleteDirectory(base_path('themes/broken'));
 });
 
 function themeArchive(string $slug): string
@@ -105,3 +109,46 @@ test('asks the queue workers to restart when a theme is activated or deactivated
 
     expect(Cache::get('illuminate:queue:restart'))->toBe(now()->getTimestamp());
 });
+
+test('deactivates a theme that fails to boot, telling the users who may manage themes why', function () {
+    $manager = tap(User::factory()->create())->grantAbilities(['themes.manage']);
+    File::ensureDirectoryExists(base_path('themes/broken/src'));
+    File::put(base_path('themes/broken/composer.json'), json_encode([
+        'name' => 'index/broken',
+        'autoload' => ['psr-4' => ['Broken\\' => 'src/']],
+    ]));
+    File::put(base_path('themes/broken/src/BrokenServiceProvider.php'), <<<'PHP'
+        <?php
+
+        namespace Broken;
+
+        class BrokenServiceProvider extends \Illuminate\Support\ServiceProvider
+        {
+            public function boot(): void
+            {
+                throw new \RuntimeException('No menu.');
+            }
+        }
+        PHP);
+    Setting::set('active_theme', 'broken', 'core', autoload: true);
+
+    Site::sole()->makeCurrent();
+
+    $notification = DatabaseNotification::query()->sole();
+    expect(Theme::isHeadless())->toBeTrue()
+        ->and($notification->notifiable_id)->toBe($manager->id)
+        ->and($notification->data)->toMatchArray(['title' => 'Broken was deactivated because it failed to start', 'body' => 'No menu.']);
+});
+
+test('deactivates a theme whose directory is missing', function (bool $booted) {
+    Setting::set('active_theme', 'missing', 'core', autoload: true);
+    if ($booted) {
+        Theme::boot();
+    }
+
+    artisan('theme:deactivate', ['theme' => 'missing'])
+        ->expectsOutput('Deactivated theme [missing].')
+        ->assertSuccessful();
+
+    expect(Theme::isHeadless())->toBeTrue();
+})->with(['by the command' => false, 'as the command booted' => true]);

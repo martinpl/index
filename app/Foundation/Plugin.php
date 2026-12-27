@@ -20,10 +20,14 @@ class Plugin extends Package
         }
 
         foreach ($this->active() as $name) {
-            $path = $this->path($name);
-            $this->autoload($path);
+            $this->guard($name, function () use ($name): void {
+                $this->ensureInstalled($name);
 
-            app()->register($this->pluginClass($path));
+                $path = $this->path($name);
+                $this->autoload($path);
+
+                $this->registerProvider($name, $this->pluginClass($path));
+            });
         }
     }
 
@@ -32,6 +36,7 @@ class Plugin extends Package
      * in its manifest, active or not, while the app registers its services, before the site and its settings load. Plugins use
      * it for what must start before anything else, like a debugging tool seeing every query, and check whether they are
      * active on the site once the app has booted. Other plugins are not loaded, so their code doesn't run until activated.
+     * A plugin failing here is only reported, as there is no site to deactivate it on yet.
      */
     public function bootstrap(): void
     {
@@ -40,16 +45,18 @@ class Plugin extends Package
         }
 
         foreach (File::directories($this->path()) as $path) {
-            if (! $this->hasBootstrap($path)) {
-                continue;
-            }
+            rescue(function () use ($path): void {
+                if (! $this->hasBootstrap($path)) {
+                    return;
+                }
 
-            $this->autoload($path);
-            $class = $this->providerClass($path);
+                $this->autoload($path);
+                $class = $this->providerClass($path);
 
-            if (class_exists($class) && method_exists($class, 'bootstrap')) {
-                $class::bootstrap();
-            }
+                if (class_exists($class) && method_exists($class, 'bootstrap')) {
+                    $class::bootstrap();
+                }
+            });
         }
     }
 
@@ -80,6 +87,9 @@ class Plugin extends Package
         return Setting::get(self::activePlugins, [], autoload: true);
     }
 
+    /**
+     * @return class-string<ServiceProvider>
+     */
     private function pluginClass(string $path): string
     {
         $class = $this->providerClass($path);

@@ -10,14 +10,19 @@ use App\Models\Site;
 use App\Models\Term;
 use App\Models\TermMeta;
 use App\Models\UserMeta;
+use App\Notifications\Notice;
 use App\Support\SettingCache;
+use Closure;
 use Composer\Autoload\ClassLoader;
 use DomainException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Symfony\Component\ErrorHandler\Error\FatalError;
+use Throwable;
 
 abstract class Package
 {
@@ -25,6 +30,18 @@ abstract class Package
     private static array $autoloaded = [];
 
     protected bool $skipped = false;
+
+    /**
+     * The package booting right now, which a fatal error is blamed on.
+     */
+    private ?string $booting = null;
+
+    /**
+     * The packages that failed to boot in this process, keyed by their slug.
+     *
+     * @var array<string, true>
+     */
+    private array $failed = [];
 
     /**
      * The manifests of the installed packages, keyed by their slug, read once until a package is installed or deleted.
@@ -66,6 +83,8 @@ abstract class Package
     }
 
     /**
+     * The installed packages, leaving out directories without a valid manifest, so a broken one doesn't break the others.
+     *
      * @return Collection<string, array{slug: string, name: string, version: string|null, description: string|null}>
      */
     protected function installed(): Collection
@@ -75,7 +94,8 @@ abstract class Package
         }
 
         return $this->installed ??= collect(File::directories($this->path()))
-            ->map($this->manifest(...))
+            ->map(fn (string $path): ?array => rescue(fn (): array => $this->manifest($path), report: false))
+            ->filter()
             ->keyBy('slug')
             ->sortKeys();
     }
@@ -86,6 +106,94 @@ abstract class Package
     public function skip(): void
     {
         $this->skipped = true;
+    }
+
+    /**
+     * Whether the package failed to boot in this process, so it may have been deactivated already.
+     */
+    public function hasFailed(string $name): bool
+    {
+        return isset($this->failed[$name]);
+    }
+
+    /**
+     * Deactivate the package that was booting when a fatal error, which cannot be caught, ended the process, like a class no
+     * longer matching the interface it implements, so only one request fails.
+     */
+    public function handleFatalError(FatalError $error): void
+    {
+        if ($this->booting !== null) {
+            $this->fail($this->booting, $error->getMessage());
+        }
+    }
+
+    /**
+     * Run a step of booting the package, deactivating the package when it fails instead of letting it take the site down.
+     */
+    protected function guard(string $name, Closure $callback): void
+    {
+        $this->booting = $name;
+
+        try {
+            $callback();
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->fail($name, $exception->getMessage());
+        } finally {
+            $this->booting = null;
+        }
+    }
+
+    /**
+     * Register the service provider of the package, guarding its `boot()` method too, as the app calls it later, once the
+     * providers registered before it have booted.
+     *
+     * @param  class-string<ServiceProvider>  $class
+     */
+    protected function registerProvider(string $name, string $class): void
+    {
+        app()->bindMethod([$class, 'boot'], function (ServiceProvider $provider) use ($name): void {
+            if (method_exists($provider, 'boot')) {
+                $this->guard($name, fn () => app()->call($provider->boot(...)));
+            }
+        });
+
+        app()->register($class);
+    }
+
+    /**
+     * @throws DomainException
+     */
+    protected function ensureInstalled(string $name): void
+    {
+        if (! File::isFile($this->path($name).'/composer.json')) {
+            throw new DomainException("Manifest [{$this->owner($name)}/composer.json] is missing.");
+        }
+    }
+
+    /**
+     * Deactivate the package on the current site and tell the users who may manage such packages why. Requests failing at the
+     * same time do it once, and a failure to do it is only reported, as the site works without it.
+     */
+    private function fail(string $name, string $reason): void
+    {
+        $this->failed[$name] = true;
+
+        rescue(fn () => Cache::lock("deactivate-failed:{$this->directory()}", 10)->get(function () use ($name, $reason): void {
+            app(SettingCache::class)->flush();
+
+            if (! $this->isActive($name)) {
+                return;
+            }
+
+            $this->deactivate($name);
+
+            Notice::make(__(':package was deactivated because it failed to start', [
+                'package' => $this->installed()->get($name)['name'] ?? Str::headline($name),
+            ]))
+                ->body(Str::limit($reason, 300))
+                ->sendTo(abilities: "{$this->directory()}.manage");
+        }));
     }
 
     /**

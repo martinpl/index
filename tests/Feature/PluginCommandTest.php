@@ -179,3 +179,29 @@ test('scopes plugin dependencies except the application ones', function () {
 
     File::deleteDirectory($storage);
 });
+
+describe('deactivating a plugin whose directory is missing', function () {
+    beforeEach(fn () => Setting::set('active_plugins', ['missing'], 'core', autoload: true));
+
+    test('deactivates it', function () {
+        artisan('plugin:deactivate', ['plugin' => 'missing'])
+            ->expectsOutput('Deactivated plugin [missing].')
+            ->assertSuccessful();
+
+        expect(Plugin::isActive('missing'))->toBeFalse();
+    });
+
+    test('succeeds when it was already deactivated as the command booted', function () {
+        Plugin::boot();
+
+        artisan('plugin:deactivate', ['plugin' => 'missing'])
+            ->expectsOutput('Deactivated plugin [missing].')
+            ->assertSuccessful();
+    });
+});
+
+test('does not deactivate a plugin that is neither installed nor active', function () {
+    artisan('plugin:deactivate', ['plugin' => 'missing'])
+        ->expectsOutput('Plugin [missing] does not exist.')
+        ->assertFailed();
+});

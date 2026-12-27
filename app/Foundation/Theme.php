@@ -24,12 +24,17 @@ class Theme extends Package
             return;
         }
 
-        $path = $this->path($name);
-        $this->autoload($path);
+        $this->guard($name, function () use ($name): void {
+            $this->ensureInstalled($name);
 
-        View::prependLocation($path.'/resources/views');
+            $path = $this->path($name);
+            $this->autoload($path);
+            $class = $this->themeClass($path);
 
-        app()->register($this->themeClass($path));
+            View::prependLocation($path.'/resources/views');
+
+            $this->registerProvider($name, $class);
+        });
     }
 
     public function isActive(string $name): bool
@@ -69,6 +74,9 @@ class Theme extends Package
         return Setting::get(self::activeTheme);
     }
 
+    /**
+     * @return class-string<ServiceProvider>
+     */
     private function themeClass(string $path): string
     {
         $slug = $this->manifest($path)['slug'];
