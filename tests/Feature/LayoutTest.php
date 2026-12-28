@@ -43,7 +43,7 @@ describe('on the site', function () {
 
         get(pageInLayout()->url())
             ->assertOk()
-            ->assertSeeInOrder(['<h2 class="block-heading">Above</h2>', '<main class="block-content" id="main">', 'Page text', '</main>', 'Below'], false);
+            ->assertSeeInOrder(['<h2 class="block-heading canvas-spacing canvas-container">Above</h2>', '<main class="block-content canvas-spacing" id="main">', 'Page text', '</main>', 'Below'], false);
     });
 
     test('entries are shown in the layout chosen for them, or in the default one once it is deleted', function () {
@@ -105,8 +105,8 @@ test('entries are rendered in their layout, or alone without a default one, whil
     Layouts::register('landing', ['content' => [['type' => 'heading', 'data' => ['text' => 'Landing']], ['type' => 'content']]], 'plugins/landing');
 
     expect(pageInLayout()->layout())->toBeNull()
-        ->and(pageInLayout()->render()->toHtml())->toBe('<p class="block-paragraph">Page text</p>')
-        ->and(pageInLayout('landing')->render()->toHtml())->toBe(implode("\n", ['<h2 class="block-heading">Landing</h2>', '<main class="block-content"><p class="block-paragraph">Page text</p></main>']))
+        ->and(pageInLayout()->render()->toHtml())->toBe('<p class="block-paragraph canvas-spacing canvas-container">Page text</p>')
+        ->and(pageInLayout('landing')->render()->toHtml())->toBe(implode("\n", ['<h2 class="block-heading canvas-spacing canvas-container">Landing</h2>', '<main class="block-content canvas-spacing"><p class="block-paragraph canvas-spacing canvas-container">Page text</p></main>']))
         ->and(Section::factory()->create()->layout())->toBeNull();
 });
 

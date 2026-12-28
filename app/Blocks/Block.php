@@ -60,11 +60,12 @@ abstract class Block implements Arrayable, Htmlable, JsonSerializable
 
     /**
      * The HTML attributes of the block's root element, leaving out the empty ones,
-     * with the `block-{type}` class that stylesheets style the block by.
+     * with the `block-{type}` class that stylesheets style the block by and the `canvas-spacing` and `canvas-container`
+     * classes of `resources/css/canvas.css`.
      */
     public function htmlAttributes(): ComponentAttributeBag
     {
-        return (new ComponentAttributeBag(array_filter($this->attributes, filled(...))))->class('block-'.$this->type());
+        return (new ComponentAttributeBag(array_filter($this->attributes, filled(...))))->class(['block-'.$this->type(), 'canvas-spacing', 'canvas-container']);
     }
 
     /**

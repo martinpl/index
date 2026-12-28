@@ -79,7 +79,7 @@ class Section extends Block
 
         return view('blocks.section', [
             'block' => $this,
-            'attributes' => $this->htmlAttributes(),
+            'attributes' => $this->htmlAttributes()->withoutClass('canvas-container'),
             'section' => $section,
             'content' => new HtmlString($content),
         ]);

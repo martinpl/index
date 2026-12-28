@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Assets\Vite;
 use App\Blocks\Content;
 use App\Blocks\Heading;
 use App\Blocks\Image;
@@ -14,6 +15,7 @@ use App\Entries\Page;
 use App\Entries\Section;
 use App\Exceptions\SiteNotInstalledException;
 use App\Facades\Action as ActionFacade;
+use App\Facades\Assets as AssetsFacade;
 use App\Facades\BlockType as BlockTypeFacade;
 use App\Facades\EntryFeature as EntryFeatureFacade;
 use App\Facades\EntryType as EntryTypeFacade;
@@ -121,7 +123,7 @@ class AppServiceProvider extends ServiceProvider
         CarbonImmutable::macro('toTimeFormat', fn (): string => $this->inTimezone()->translatedFormat(General::timeFormat()));
         CarbonImmutable::macro('toDateTimeFormat', fn (): string => $this->inTimezone()->translatedFormat(General::dateFormat().' '.General::timeFormat()));
 
-        $this->registerTwMergeMacro();
+        $this->registerAttributeBagMacros();
 
         $this->configureDefaults();
 
@@ -144,6 +146,8 @@ class AppServiceProvider extends ServiceProvider
         foreach ([Paragraph::class, Heading::class, Image::class, SectionBlock::class, Content::class] as $block) {
             BlockTypeFacade::register($block, [], 'core');
         }
+
+        AssetsFacade::register(Vite::make('canvas', 'resources/css/canvas.css')->site()->editor(), 'core');
 
         ImageSizesFacade::register('thumbnail', ['width' => 300, 'height' => 300, 'crop' => true], 'core');
         ImageSizesFacade::register('medium', ['width' => 768, 'height' => 768], 'core');
@@ -175,17 +179,27 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Let components merge their default classes with the consumer's `class` attribute, resolving
-     * Tailwind conflicts in favour of the consumer. Mutates the bag and returns it, like the
-     * `twMerge()` macro of gehrisandro/tailwind-merge-laravel it replaces.
+     * Add macros to the attribute bags of components:
+     *
+     * - `twMerge()` merges the default classes of a component with the consumer's `class` attribute, resolving Tailwind
+     *   conflicts in favour of the consumer. Mutates the bag and returns it, like the `twMerge()` macro of
+     *   gehrisandro/tailwind-merge-laravel it replaces.
+     * - `withoutClass()` returns a copy of the bag without the given class.
      */
-    protected function registerTwMergeMacro(): void
+    protected function registerAttributeBagMacros(): void
     {
         ComponentAttributeBag::macro('twMerge', function (mixed ...$classes): ComponentAttributeBag {
             /** @var ComponentAttributeBag $this */
             $this->offsetSet('class', TailwindMerge::instance()->merge($classes, (string) $this->get('class', '')));
 
             return $this;
+        });
+
+        ComponentAttributeBag::macro('withoutClass', function (string $class): ComponentAttributeBag {
+            /** @var ComponentAttributeBag $this */
+            $classes = array_diff(explode(' ', (string) $this->get('class', '')), [$class]);
+
+            return new ComponentAttributeBag([...$this->getAttributes(), 'class' => implode(' ', $classes)]);
         });
     }
 

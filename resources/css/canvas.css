@@ -1,0 +1,27 @@
+/*
+ * Default width and spacing of blocks. To change them, set the variables on `.canvas` in your theme.
+ * Everything here is in a layer, so regular theme styles always override it.
+ */
+@layer index {
+    .canvas {
+        --canvas-container: 42rem;
+        --canvas-gutter: 1.5rem;
+        --canvas-spacing: 1.5rem;
+    }
+
+    .canvas img {
+        max-width: 100%;
+        height: auto;
+    }
+
+    /* Top margin only, so the margins of nested blocks collapse instead of adding up. */
+    .canvas-spacing {
+        margin: var(--canvas-spacing) 0 0;
+    }
+
+    .canvas-container {
+        box-sizing: border-box;
+        width: min(100% - 2 * var(--canvas-gutter), var(--canvas-container));
+        margin-inline: auto;
+    }
+}

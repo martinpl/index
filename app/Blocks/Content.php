@@ -75,7 +75,7 @@ class Content extends Block
 
         return view('blocks.content', [
             'block' => $this,
-            'attributes' => $this->htmlAttributes(),
+            'attributes' => $this->htmlAttributes()->withoutClass('canvas-container'),
             'content' => new HtmlString($html),
         ]);
     }

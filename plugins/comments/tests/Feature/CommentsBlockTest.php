@@ -81,7 +81,7 @@ test('renders the comments with the attributes of the block, and the scripts of 
     $post = Entry::factory()->published()->create(['type' => 'post']);
 
     get($post->url())->assertOk()
-        ->assertSee('id="comments" class="block-comments discussion"', false)
+        ->assertSee('id="comments" class="block-comments canvas-spacing canvas-container discussion"', false)
         ->assertSee('wire:snapshot', false)
         ->assertSee('livewire.js', false);
 });

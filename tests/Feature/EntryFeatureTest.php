@@ -98,5 +98,5 @@ test('entries of the types without the layout feature are rendered without a lay
     $note = Entry::factory()->published()->create(['type' => 'note', 'content' => [['type' => 'paragraph', 'data' => ['text' => 'Note text']]]]);
 
     expect($note->layout())->toBeNull()
-        ->and($note->render()->toHtml())->toBe('<p class="block-paragraph">Note text</p>');
+        ->and($note->render()->toHtml())->toBe('<p class="block-paragraph canvas-spacing canvas-container">Note text</p>');
 });

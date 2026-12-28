@@ -33,11 +33,11 @@ test('the navbar and the footer show the chosen menu, or no navigation without o
 
     get('/about')
         ->assertOk()
-        ->assertSeeInOrder(["class=\"block-$type\"", '<nav aria-label=', '<a href="'.url('/about').'" aria-current="page">About</a>'], false);
+        ->assertSeeInOrder(["class=\"howdy-$type block-$type canvas-spacing canvas-container\"", '<nav aria-label=', '<a href="'.url('/about').'" aria-current="page">About</a>'], false);
 
     $page->update(['content' => [['type' => $type]]]);
 
-    get('/about')->assertOk()->assertSee("class=\"block-$type\"", false)->assertDontSee('<nav', false);
+    get('/about')->assertOk()->assertSee("class=\"howdy-$type block-$type canvas-spacing canvas-container\"", false)->assertDontSee('<nav', false);
 })->with(['navbar', 'footer']);
 
 test('the navbar leads home under the name of the site and the footer shows its copyright, unless given their own', function () {
@@ -45,11 +45,11 @@ test('the navbar leads home under the name of the site and the footer shows its 
     Setting::set('site_name', 'Acme & Co', 'core');
     $page = aboutPage([['type' => 'navbar'], ['type' => 'footer']]);
 
-    get('/about')->assertOk()->assertSeeInOrder(['<a href="'.url('/').'" rel="home">Acme &amp; Co</a>', '<p>© 2030 Acme &amp; Co</p>'], false);
+    get('/about')->assertOk()->assertSeeInOrder(['<a href="'.url('/').'" class="howdy-navbar__brand" rel="home">Acme &amp; Co</a>', '<p class="howdy-footer__text">© 2030 Acme &amp; Co</p>'], false);
 
     $page->update(['content' => [['type' => 'navbar', 'data' => ['title' => 'Acme Docs']], ['type' => 'footer', 'data' => ['text' => "Made by Acme\nin Prague"]]]]);
 
-    get('/about')->assertOk()->assertSeeInOrder(['rel="home">Acme Docs</a>', '<p>Made by Acme<br />', 'in Prague</p>'], false);
+    get('/about')->assertOk()->assertSeeInOrder(['rel="home">Acme Docs</a>', '<p class="howdy-footer__text">Made by Acme<br />', 'in Prague</p>'], false);
 });
 
 test('the navbar leads home with the logo of the site, unless given its own title', function () {

@@ -11,7 +11,7 @@
 <div {{ $attributes->twMerge('canvas z-10') }}>
     <x-block-editor.layout-blocks :blocks="$before" />
 
-    <div {{ $contentBlock?->htmlAttributes() }}>
+    <div {{ $contentBlock?->htmlAttributes()->withoutClass('canvas-container') }}>
         @forelse ($blocks as $block)
             @php
                 $blockType = $blockTypes[$block['type']] ?? null;
@@ -35,7 +35,7 @@
                 @if ($html !== '')
                     <div data-canvas>{!! $html !!}</div>
                 @else
-                    <div class="text-muted-foreground flex items-center gap-2 rounded-md border border-dashed px-4 py-3 text-sm">
+                    <div class="canvas-spacing canvas-container text-muted-foreground flex items-center gap-2 rounded-md border border-dashed px-4 py-3 text-sm">
                         <x-dynamic-component
                             :component="$blockType['icon'] ?? 'lucide-circle-help'"
                             class="size-4 shrink-0"

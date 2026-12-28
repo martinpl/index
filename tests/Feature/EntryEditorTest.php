@@ -89,7 +89,7 @@ test('edits the blocks of a draft entry', function () {
 
     get(route('dashboard.entries.edit', ['page', $entry]))
         ->assertOk()
-        ->assertSeeInOrder(['Structure', 'Heading', 'Paragraph', '<h2 class="block-heading">Title</h2>', '<p class="block-paragraph">First</p>'], false)
+        ->assertSeeInOrder(['Structure', 'Heading', 'Paragraph', '<h2 class="block-heading canvas-spacing canvas-container">Title</h2>', '<p class="block-paragraph canvas-spacing canvas-container">First</p>'], false)
         ->assertSee("addBlock('image', null)", false)
         ->assertDontSee('@js(', false);
 

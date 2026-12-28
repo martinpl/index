@@ -42,8 +42,8 @@ test('section blocks render the current blocks of their section, wherever it is 
 
     get($about->url())
         ->assertOk()
-        ->assertSee('<div class="block-section" id="cta">', false)
-        ->assertSee('<h2 class="block-heading">Join us</h2>', false);
+        ->assertSee('<div class="block-section canvas-spacing" id="cta">', false)
+        ->assertSee('<h2 class="block-heading canvas-spacing canvas-container">Join us</h2>', false);
 
     $section->update(['content' => [['type' => 'paragraph', 'data' => ['text' => 'We are hiring']]]]);
 

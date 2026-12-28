@@ -113,7 +113,7 @@ test('previews the blocks being edited in the chosen layout, which cannot be int
     $editor = pageEditor($page)->assertSeeHtmlInOrder([
         'wire:key="layout-above" class="opacity-60" inert',
         'Above the content',
-        '<div class="block-content wide">',
+        '<div class="block-content canvas-spacing wide">',
         'wire:key="preview-text"',
         'Page text',
         'wire:key="layout-below" class="opacity-60" inert',

@@ -25,17 +25,21 @@ afterEach(function (): void {
 
 test('renders the assets of each context, versioning the files of packages', function () {
     $version = File::lastModified(public_path('themes/shop/css/shop.css'));
+    $styles = implode("\n", [
+        Assets::get('core:canvas')->toHtml(),
+        '<link rel="stylesheet" href="'.asset('themes/shop/css/shop.css')."?v=$version\">",
+    ]);
 
     Assets::register(Css::make('shop', 'css/shop.css')->site()->editor(), 'themes/shop');
     Assets::register(Js::make('cart', 'js/cart.js')->module()->dashboard(), 'themes/shop');
     Assets::register(Js::make('admin', 'js/admin.js')->dashboard(), 'core');
 
-    expect(Assets::render('site'))->toBe('<link rel="stylesheet" href="'.asset('themes/shop/css/shop.css')."?v=$version\">")
+    expect(Assets::render('site'))->toBe($styles)
         ->and(Assets::render('dashboard'))->toBe(implode("\n", [
             '<script src="'.asset('themes/shop/js/cart.js').'" type="module"></script>',
             '<script src="'.asset('js/admin.js').'" defer></script>',
         ]))
-        ->and(Assets::render('editor'))->toBe('<link rel="stylesheet" href="'.asset('themes/shop/css/shop.css')."?v=$version\">");
+        ->and(Assets::render('editor'))->toBe($styles);
 });
 
 test('loads the entry points built by the package\'s own Vite', function () {
@@ -60,8 +64,9 @@ test('packages add assets by their path, telling their type by it', function () 
         }
     })->boot();
 
-    expect(Assets::list('editor')->map(fn (Asset $asset): string => $asset::class)->all())->toBe(['tests/Feature:style' => Css::class])
+    expect(Assets::list('editor')->map(fn (Asset $asset): string => $asset::class)->all())->toBe(['core:canvas' => Vite::class, 'tests/Feature:style' => Css::class])
         ->and(Assets::list('site')->map(fn (Asset $asset): string => $asset::class)->all())->toBe([
+            'core:canvas' => Vite::class,
             'tests/Feature:menu' => Js::class,
             'tests/Feature:cart' => Js::class,
             'tests/Feature:app' => Vite::class,
@@ -77,7 +82,7 @@ test('plugins may change the assets through the filter', function () {
 
     Filter::add('assets', fn (array $assets, string $context): array => collect($assets)->except('themes/shop:shop')->all());
 
-    expect(Assets::list('site')->keys()->all())->toBe(['plugins/sale:sale']);
+    expect(Assets::list('site')->keys()->all())->toBe(['core:canvas', 'plugins/sale:sale']);
 });
 
 test('registering a duplicate asset of a package throws', function () {
