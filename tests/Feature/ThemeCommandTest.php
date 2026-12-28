@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\View;
+use Livewire\Livewire;
 
 use function Pest\Laravel\artisan;
 use function Pest\Laravel\assertDatabaseHas;
@@ -95,7 +96,41 @@ test('boots the active theme', function () {
     Theme::boot();
 
     expect(app()->getProviders(HowdyServiceProvider::class))->toHaveCount(1)
-        ->and(View::getFinder()->getPaths()[0])->toBe(base_path('themes/howdy/resources/views'));
+        ->and(View::getFinder()->getPaths()[0])->toBe(base_path('themes/howdy'))
+        ->and(View::getFinder()->find('blocks.navbar'))->toBe(base_path('themes/howdy/blocks/navbar.blade.php'))
+        ->and(View::getFinder()->find('components.menu'))->toBe(base_path('themes/howdy/components/menu.blade.php'));
+});
+
+test('offers the Livewire components of the active theme without a prefix', function () {
+    File::ensureDirectoryExists(base_path('themes/classic/src'));
+    File::ensureDirectoryExists(base_path('themes/classic/components'));
+    File::put(base_path('themes/classic/composer.json'), json_encode([
+        'name' => 'index/classic',
+        'autoload' => ['psr-4' => ['Classic\\' => 'src/']],
+    ]));
+    File::put(base_path('themes/classic/src/ClassicServiceProvider.php'), <<<'PHP'
+        <?php
+
+        namespace Classic;
+
+        class ClassicServiceProvider extends \Illuminate\Support\ServiceProvider {}
+        PHP);
+    File::put(base_path('themes/classic/components/⚡search.blade.php'), <<<'BLADE'
+        <?php
+
+        new class extends \Livewire\Component
+        {
+            public string $query = '';
+        };
+        ?>
+
+        <div>Results for {{ $query }}</div>
+        BLADE);
+    Setting::set('active_theme', 'classic', 'core');
+
+    Theme::boot();
+
+    Livewire::test('search')->set('query', 'Ada')->assertSee('Results for Ada');
 });
 
 test('asks the queue workers to restart when a theme is activated or deactivated, as they boot the active theme once', function () {

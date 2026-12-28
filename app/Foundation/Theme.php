@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 
 class Theme extends Package
 {
@@ -31,7 +32,11 @@ class Theme extends Package
             $this->autoload($path);
             $class = $this->themeClass($path);
 
-            View::prependLocation($path.'/resources/views');
+            // The root of the theme holds its `blocks`, like `blocks.navbar`, its `components`, like `components.menu` of `<x-menu>`,
+            // and optionally an `index.blade.php` replacing the default page.
+            View::prependLocation($path);
+            // Livewire looks its components up on its own, after those of the core, like `<livewire:search />`.
+            Livewire::addLocation(viewPath: $path.'/components');
 
             $this->registerProvider($name, $class);
         });

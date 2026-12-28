@@ -5,7 +5,7 @@ export default defineConfig({
     plugins: [
         laravel({
             input: ["resources/css/theme.css"],
-            refresh: ["resources/views/**", "src/**"],
+            refresh: ["blocks/**", "components/**", "src/**"],
         }),
     ],
     server: {

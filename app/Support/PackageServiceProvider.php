@@ -52,16 +52,16 @@ abstract class PackageServiceProvider extends ServiceProvider
     }
 
     /**
-     * Add the views of the package, in its `resources/views`, under its name, like `comments::blocks.comments`, with the
-     * Livewire components among them in `resources/views/livewire`, like `<livewire:comments::entry-comments />`.
+     * Add the views of the package under its name: those of its blocks in `blocks`, like `comments::blocks.comments`, and its
+     * Blade and Livewire components in `components`, like `<x-comments::badge />` and `<livewire:comments::entry-comments />`.
      */
     protected function addViews(): void
     {
         $name = Str::afterLast(static::owner(), '/');
-        $path = base_path(static::owner().'/resources/views');
+        $path = base_path(static::owner());
 
         $this->loadViewsFrom($path, $name);
-        Livewire::addNamespace($name, viewPath: "$path/livewire");
+        Livewire::addNamespace($name, viewPath: "$path/components");
     }
 
     /**
