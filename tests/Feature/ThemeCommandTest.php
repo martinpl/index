@@ -11,10 +11,13 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\View;
 use Livewire\Livewire;
+use Tests\Concerns\ChangesPackages;
 
 use function Pest\Laravel\artisan;
 use function Pest\Laravel\assertDatabaseHas;
 use function Pest\Laravel\travelTo;
+
+pest()->use(ChangesPackages::class);
 
 afterEach(function (): void {
     File::deleteDirectory(base_path('themes/classic'));

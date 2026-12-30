@@ -2,6 +2,7 @@
 
 use App\Entries\File;
 use App\Facades\Filter;
+use App\Facades\Plugin;
 use App\Facades\Settings;
 use App\Models\Setting;
 use App\Models\User;
@@ -9,6 +10,7 @@ use App\Schema\Repeater;
 use App\Schema\Select;
 use App\Schema\Text;
 use App\Schema\Toggle;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
@@ -46,7 +48,7 @@ test('the settings page shows the stored settings', function () {
         ->assertSeeInOrder([route('dashboard.settings', 'general'), 'General']);
 
     Livewire::test('pages::dashboard.settings', ['page' => 'general'])
-        ->assertSet('values', ['site_name' => 'Index', 'site_tagline' => null, 'site_logo' => null, 'site_icon' => null, 'users_can_register' => false, 'default_role' => null, 'locale' => 'en', 'timezone' => 'UTC', 'date_format' => 'Y-m-d', 'time_format' => 'H:i', 'week_starts_on' => '1']);
+        ->assertSet('values', ['site_name' => 'Index', 'site_tagline' => null, 'site_logo' => null, 'site_icon' => null, 'users_can_register' => false, 'default_role' => null, 'locale' => 'en', 'timezone' => 'UTC', 'date_format' => 'Y-m-d', 'time_format' => 'H:i', 'week_starts_on' => '1', 'shrink_images' => true, 'max_image_size' => 3840]);
 });
 
 test('the settings page validates the values', function () {
@@ -107,6 +109,25 @@ test('plugins can add fields to a settings page', function () {
     expect(Setting::get('tagline'))->toBe('Just another Index site');
 });
 
+test('fields added to a settings page are stored as owned by their owner and deleted with its data', function () {
+    Settings::register('reading', ['schema' => fn (): array => [Text::make('order')]], 'plugins/reading');
+    Filter::add('settings.reading.schema', fn (array $schema): array => [
+        ...$schema,
+        layout([Text::make('tagline')->owner('plugins/seo')]),
+    ]);
+    Setting::set('tagline', 'Stored before', 'plugins/reading');
+
+    Settings::save('reading', ['order' => 'asc', 'tagline' => 'Just another Index site']);
+
+    expect(Setting::query()->pluck('owner', 'key')->only(['order', 'tagline'])->all())
+        ->toEqual(['order' => 'plugins/reading', 'tagline' => 'plugins/seo']);
+
+    Plugin::purge('seo');
+
+    expect(Setting::get('tagline'))->toBeNull()
+        ->and(Setting::get('order'))->toBe('asc');
+});
+
 test('the settings page leaves out hidden fields, keeping their stored settings', function () {
     Filter::add('settings.general.schema', fn (array $schema): array => [...$schema, Text::make('tagline')->visible(false)]);
     Setting::set('tagline', 'Just another Index site', 'core');
@@ -119,6 +140,23 @@ test('the settings page leaves out hidden fields, keeping their stored settings'
         ->assertHasNoErrors();
 
     expect(Setting::get('tagline'))->toBe('Just another Index site');
+});
+
+test('turning off "Shrink large images" hides the maximum image size without losing the saved number', function () {
+    Setting::set('site_name', 'Index', 'core');
+    Setting::set('max_image_size', 2000, 'core');
+    actingAs(settingsManager());
+    $isShown = fn (Testable $page): bool => ! preg_match('/<fieldset[^>]*max-image-size-show-when[^>]* disabled/', $page->html());
+
+    $page = Livewire::test('pages::dashboard.settings', ['page' => 'general']);
+    expect($isShown($page))->toBeTrue();
+
+    $page->set('values.shrink_images', false)->call('save')->assertHasNoErrors();
+    expect($isShown($page))->toBeFalse()
+        ->and(Setting::get('max_image_size'))->toBe(2000);
+
+    $page->set('values.max_image_size', 5)->call('save')->assertHasErrors('values.max_image_size');
+    expect($isShown($page))->toBeTrue();
 });
 
 test('the general settings page stores a custom date format', function () {

@@ -105,6 +105,21 @@ test('the site marks its markup, so the dashboard styles of the admin bar reach 
     File::delete($hotFile);
 });
 
+test('redirects the path of the home page to the root of the site', function () {
+    $home = Entry::factory()->published()->create(['type' => 'page', 'slug' => 'home']);
+    Entry::factory()->published()->create(['type' => 'page', 'slug' => 'about', 'parent_id' => $home->id]);
+    Setting::set('page_roles', ['home' => $home->id], 'core');
+
+    $response = get('/home')->assertMovedPermanently()->assertRedirect('/');
+    expect($response->headers->get('Cache-Control'))->toContain('no-cache');
+
+    get('/home?page=2')->assertRedirect('/?page=2');
+    get('/home/about')->assertOk();
+
+    Setting::set('page_roles', [], 'core');
+    get('/home')->assertOk();
+});
+
 test('serves no frontend without an active theme', function () {
     Setting::forget('active_theme');
     $entry = Entry::factory()->published()->create(['type' => 'page', 'slug' => 'home']);

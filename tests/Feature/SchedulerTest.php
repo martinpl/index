@@ -3,6 +3,7 @@
 use App\Enums\ScheduledTaskStatus;
 use App\Jobs\RunScheduledTask;
 use App\Support\Scheduler;
+use Illuminate\Console\Events\ScheduledBackgroundTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
@@ -40,6 +41,23 @@ test('records how the last run of every task went when the schedule runs it', fu
         ->status->toBe(ScheduledTaskStatus::Failed)
         ->error->toBe('Exception: Scheduled command [exit 3] failed with exit code [3].');
 });
+
+test('records the measured runtime of a task run in the background, or the time since it started when it was not measured', function (?float $measured, float $expected) {
+    travelTo(now()->setDate(2026, 11, 7)->setTime(13, 5));
+    $task = app(Schedule::class)->command('inspire')->runInBackground();
+    event(new ScheduledTaskStarting($task));
+
+    travelTo(now()->addSeconds(5));
+    $task->exitCode = 0;
+    event(new ScheduledBackgroundTaskFinished($task, $measured));
+
+    expect(lastRunOf($task))
+        ->status->toBe(ScheduledTaskStatus::Succeeded)
+        ->runtime->toBe($expected);
+})->with([
+    'measured' => [4.37, 4.37],
+    'not measured' => [null, 5.0],
+]);
 
 test('keeps the run in progress of a task that may not overlap when the schedule skips it', function () {
     $task = app(Schedule::class)->call(fn () => null)->name('Import feeds')->withoutOverlapping();

@@ -63,7 +63,8 @@ class Settings
     }
 
     /**
-     * The visible components of the page, which plugins may change through the `settings.{key}.schema` filter.
+     * The visible components of the page, which plugins may change through the `settings.{key}.schema` filter, naming
+     * themselves the `owner()` of the fields they add.
      *
      * @return list<Component>
      */
@@ -123,6 +124,7 @@ class Settings
 
     /**
      * Store the given values of the page, forgetting empty ones and ignoring any value the page has no field for.
+     * The settings are owned by the owner of their field, or else the one of the page.
      *
      * @param  array<string, mixed>  $values
      */
@@ -131,7 +133,7 @@ class Settings
         foreach ($this->fields($key) as $field) {
             $value = $field->serialize($values[$field->name] ?? null);
 
-            Setting::set($field->name, $value, $this->pages[$key]['owner'], $this->pages[$key]['autoload']);
+            Setting::set($field->name, $value, $field->getOwner() ?? $this->pages[$key]['owner'], $this->pages[$key]['autoload']);
         }
     }
 }

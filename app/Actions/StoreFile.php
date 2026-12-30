@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Entries\File;
 use App\Models\Site;
+use App\Settings\General;
 use App\Terms\FileFolder;
 use DomainException;
 use Illuminate\Http\UploadedFile;
@@ -46,9 +47,10 @@ class StoreFile
 
     /**
      * Store the uploaded file on the disk of the file library, in the directory of the current site for the current month, under
-     * a URL-friendly version of its name, and SVG images without what could run scripts.
+     * a URL-friendly version of its name, and SVG images without what could run scripts. Images larger than the maximum image size
+     * of the site have it as the `shrink_to` of their metadata, which they are shrunk to in the background.
      *
-     * @return array{name: string, path: string, mime_type: string, metadata: array{filesize?: int, width?: int, height?: int}}
+     * @return array{name: string, path: string, mime_type: string, metadata: array{filesize?: int, width?: int, height?: int, shrink_to?: int}}
      *
      * @throws DomainException When the extension guessed from the file's contents may not be added to the file library, or an SVG image is invalid.
      */
@@ -82,11 +84,14 @@ class StoreFile
 
         throw_unless($path, DomainException::class, "The file [$originalName] could not be stored.");
 
+        $maxSize = in_array($mimeType, File::RESIZABLE, true) ? General::maxImageSize() : null;
+        $shrinkTo = $maxSize && max($width, $height) > $maxSize ? $maxSize : null;
+
         return [
             'name' => $originalName,
             'path' => $path,
             'mime_type' => $mimeType,
-            'metadata' => array_filter(['filesize' => $fileSize, 'width' => $width, 'height' => $height], filled(...)),
+            'metadata' => array_filter(['filesize' => $fileSize, 'width' => $width, 'height' => $height, 'shrink_to' => $shrinkTo], filled(...)),
         ];
     }
 

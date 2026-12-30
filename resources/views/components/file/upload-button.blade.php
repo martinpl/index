@@ -1,7 +1,7 @@
 {{--
     A button with the given icon, uploading the file chosen with it to the Livewire `model` property, accepting the given
-    file types, all the file library takes by default. Resizes images to the image sizes in the browser meanwhile, like
-    `x-file.dropzone`, but leaves cropping images again around their focus point to the dropzone, so they are not cropped twice.
+    file types, all the file library takes by default. Shrinks images larger than the maximum image size, and resizes
+    images to the image sizes in the browser meanwhile, like `x-file.dropzone`, but leaves cropping images again around their focus point to the dropzone, so they are not cropped twice.
 --}}
 @props(['model', 'accept' => null, 'icon' => 'lucide-upload'])
 
@@ -12,7 +12,8 @@
 
 <div
     class="contents"
-    x-data="imageSizes(@js($imageSizes), @js(\App\Entries\File::BROWSER_RESIZABLE))"
+    x-data="imageSizes(@js($imageSizes), @js(\App\Entries\File::BROWSER_RESIZABLE), @js(\App\Settings\General::maxImageSize()))"
+    x-on:change.capture="shrink($event)"
     x-on:change="resize($event)"
     x-on:livewire-upload-finish="send()"
     x-on:livewire-upload-error="send(true)"
@@ -23,6 +24,7 @@
         type="button"
         variant="outline"
         x-on:click="$refs.input.click()"
+        x-bind:disabled="shrinking"
         wire:loading.attr="disabled"
         wire:target="{{ $model }}"
         {{ $attributes }}

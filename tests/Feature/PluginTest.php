@@ -9,10 +9,13 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Tests\Concerns\ChangesPackages;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 use function Pest\Laravel\travelTo;
+
+pest()->use(ChangesPackages::class);
 
 /**
  * Install a plugin whose provider's `bootstrap()` method marks the config with its slug.
@@ -146,10 +149,10 @@ describe('a plugin that fails to boot', function () {
         'its provider fails to boot' => ['broken-boot', 'public function boot(): void { missing_function(); }', 'missing_function()'],
     ]);
 
-    test('is deactivated when the app boots its provider later, as while the app itself boots', function () {
+    test('is deactivated when the app boots its provider later, as while the app itself boots', function (string $slug, string $method) {
         Exceptions::fake();
-        brokenPlugin('broken-later', 'public function boot(\Illuminate\Http\Request $request): void { throw new \RuntimeException($request->method()); }');
-        Setting::set('active_plugins', ['broken-later'], 'core', autoload: true);
+        brokenPlugin($slug, "public function $method(\Illuminate\Http\Request \$request): void { throw new \RuntimeException(\$request->method()); }");
+        Setting::set('active_plugins', [$slug], 'core', autoload: true);
         $setBooted = fn (bool $booted) => (function () use ($booted): void {
             $this->booted = $booted;
         })->call(app());
@@ -157,11 +160,25 @@ describe('a plugin that fails to boot', function () {
         $setBooted(false);
         Plugin::boot();
         $setBooted(true);
-        expect(Plugin::isActive('broken-later'))->toBeTrue();
-        app()->call([app()->getProvider('BrokenLater\\BrokenLaterServiceProvider'), 'boot']);
+        expect(Plugin::isActive($slug))->toBeTrue();
+        app()->call([app()->getProvider(Str::studly($slug).'\\'.Str::studly($slug).'ServiceProvider'), $method]);
 
-        expect(Plugin::isActive('broken-later'))->toBeFalse();
+        expect(Plugin::isActive($slug))->toBeFalse();
         Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'GET');
+    })->with([
+        'boot' => ['broken-later', 'boot'],
+        'bootConsole' => ['broken-later-console', 'bootConsole'],
+    ]);
+
+    test('is not booted for the console once it failed to boot', function () {
+        Exceptions::fake();
+        brokenPlugin('broken-early', 'public function boot(): void { throw new \RuntimeException("Boot failed."); } public function bootConsole(): void { config(["booted-console" => true]); }');
+        Setting::set('active_plugins', ['broken-early'], 'core', autoload: true);
+
+        Plugin::boot();
+
+        expect(Plugin::isActive('broken-early'))->toBeFalse()
+            ->and(config('booted-console'))->toBeNull();
     });
 
     test('is deactivated when a fatal error, which cannot be caught, is reported while it boots', function () {

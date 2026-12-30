@@ -52,7 +52,7 @@ class EntryRequest extends FormRequest
     {
         $entry = $this->entry();
         $blocks = $this->blocks();
-        $model = new ($this->model());
+        $model = new ($this->entryModel());
         $statuses = EntryType::statuses($this->route('type'))->keys()->all();
 
         $rules = [
@@ -106,7 +106,7 @@ class EntryRequest extends FormRequest
      *
      * @return class-string<Entry>
      */
-    public function model(): string
+    public function entryModel(): string
     {
         return EntryType::get($this->route('type'))['model'];
     }

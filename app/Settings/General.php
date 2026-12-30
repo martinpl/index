@@ -7,6 +7,7 @@ use App\Facades\Role;
 use App\Schema\Combobox;
 use App\Schema\Component;
 use App\Schema\FilePicker;
+use App\Schema\Number;
 use App\Schema\Select;
 use App\Schema\Tab;
 use App\Schema\Tabs;
@@ -19,6 +20,11 @@ use ResourceBundle;
 
 class General
 {
+    /**
+     * The longest side uploaded images are shrunk to unless another one is set, in pixels.
+     */
+    const MAX_IMAGE_SIZE = 3840;
+
     /**
      * @return array{title: string, page_title: string, can: string, position: int, autoload: bool, schema: Closure(): list<Component>}
      */
@@ -86,6 +92,20 @@ class General
                             ->all())
                         ->default('1'),
                 ]),
+                Tab::make('images')->label(__('Images'))->schema([
+                    Toggle::make('shrink_images')
+                        ->label(__('Shrink large images'))
+                        ->description(__('Images larger than the maximum size are shrunk to it when they are uploaded. Images already in the file library are kept as they are.'))
+                        ->default(true),
+                    Number::make('max_image_size')
+                        ->label(__('Maximum image size'))
+                        ->description(__('The longest side of images, in pixels.'))
+                        ->showWhen('shrink_images')
+                        ->rules('integer')
+                        ->min(500)
+                        ->max(20000)
+                        ->default(self::MAX_IMAGE_SIZE),
+                ]),
             ]),
         ];
     }
@@ -144,5 +164,13 @@ class General
         $id = setting($key, autoload: true);
 
         return filled($id) ? File::query()->ofType('image')->find($id) : null;
+    }
+
+    /**
+     * The longest side uploaded images are shrunk to, in pixels, or null when they are kept as they are.
+     */
+    public static function maxImageSize(): ?int
+    {
+        return setting('shrink_images', true) ? setting('max_image_size', self::MAX_IMAGE_SIZE) : null;
     }
 }

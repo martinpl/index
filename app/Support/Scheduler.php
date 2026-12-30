@@ -166,7 +166,7 @@ class Scheduler
         $key = $this->keyOf($event->task);
         $startedAt = $key ? $this->cache->get($this->cacheKey($key))['started_at'] ?? null : null;
 
-        $this->recordExitCode($event->task, is_int($startedAt) ? (float) (Date::now()->getTimestamp() - $startedAt) : null);
+        $this->recordExitCode($event->task, $event->runtime ?? (is_int($startedAt) ? (float) (Date::now()->getTimestamp() - $startedAt) : null));
     }
 
     public function recordFailed(ScheduledTaskFailed $event): void

@@ -23,7 +23,11 @@ abstract class Field extends Component
      */
     protected array $rules = [];
 
+    protected ?string $showWhen = null;
+    
     protected bool $popover = false;
+
+    protected ?string $owner = null;
 
     /**
      * Reads the value of the field from a model, instead of its meta, see `accessor()`.
@@ -121,6 +125,23 @@ abstract class Field extends Component
     }
 
     /**
+     * Show the field only while the field of the given name next to it is turned on or filled, like the options of a toggle,
+     * switching as it changes. Unlike with `visible()`, its value is still validated and saved, so it is kept while hidden,
+     * and the field is shown when the value is not valid.
+     */
+    public function showWhen(string $field): static
+    {
+        $this->showWhen = $field;
+
+        return $this;
+    }
+
+    public function getShowWhen(): ?string
+    {
+        return $this->showWhen;
+    }
+
+    /**
      * Show only the label and the value of the field, opening the field in a popover, like the status in the editor of
      * entries, for fields holding a short text or an option.
      */
@@ -134,6 +155,22 @@ abstract class Field extends Component
     public function isPopover(): bool
     {
         return $this->popover;
+    }
+
+    /**
+     * Store the setting of the field as owned by the given package, e.g. `plugins/blog`, instead of the owner of the settings
+     * page, for fields that plugins add to the pages of others, so the setting is deleted with the data of the plugin.
+     */
+    public function owner(string $owner): static
+    {
+        $this->owner = $owner;
+
+        return $this;
+    }
+
+    public function getOwner(): ?string
+    {
+        return $this->owner;
     }
 
     public function getFields(): array

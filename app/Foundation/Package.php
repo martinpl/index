@@ -145,18 +145,20 @@ abstract class Package
     }
 
     /**
-     * Register the service provider of the package, guarding its `boot()` method too, as the app calls it later, once the
-     * providers registered before it have booted.
+     * Register the service provider of the package, guarding its `boot()` and `bootConsole()` methods too, as the app calls them
+     * later, once the providers registered before it have booted. Once one of them failed, the ones after it are not called.
      *
      * @param  class-string<ServiceProvider>  $class
      */
     protected function registerProvider(string $name, string $class): void
     {
-        app()->bindMethod([$class, 'boot'], function (ServiceProvider $provider) use ($name): void {
-            if (method_exists($provider, 'boot')) {
-                $this->guard($name, fn () => app()->call($provider->boot(...)));
-            }
-        });
+        foreach (['boot', 'bootConsole'] as $method) {
+            app()->bindMethod([$class, $method], function (ServiceProvider $provider) use ($name, $method): void {
+                if (method_exists($provider, $method) && ! $this->hasFailed($name)) {
+                    $this->guard($name, fn () => app()->call($provider->$method(...)));
+                }
+            });
+        }
 
         app()->register($class);
     }

@@ -11,11 +11,14 @@ use App\Notifications\Notice;
 use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
 use Notifier\NotifierServiceProvider;
+use Tests\Concerns\ChangesPackages;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\artisan;
 use function Pest\Laravel\get;
 use function Pest\Laravel\travel;
+
+pest()->use(ChangesPackages::class);
 
 test('shows the notifications sent to the user in the admin bar, with the buttons that do something', function () {
     Action::add('seo.update', fn () => null);

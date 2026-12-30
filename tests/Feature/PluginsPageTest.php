@@ -7,9 +7,12 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
+use Tests\Concerns\ChangesPackages;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
+
+pest()->use(ChangesPackages::class);
 
 afterEach(function (): void {
     File::deleteDirectory(base_path('plugins/seo'));

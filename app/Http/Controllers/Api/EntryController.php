@@ -64,7 +64,7 @@ class EntryController extends Controller
 
     public function store(EntryRequest $request, string $type, SaveEntry $save): EntryResource
     {
-        $model = $request->model();
+        $model = $request->entryModel();
 
         $entry = $save(new $model(['type' => $type, 'user_id' => $request->user()->getKey(), 'owner' => 'core']), $request->validated());
 

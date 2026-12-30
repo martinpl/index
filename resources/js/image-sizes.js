@@ -7,11 +7,18 @@ const CENTRE = { x: 50, y: 50 };
  * of images cropped again around their focus point once the component set it. The server checks them, and resizes the image itself
  * a little later to the sizes it did not get, like when the browser cannot encode the image's format.
  *
+ * Images larger than the maximum size are shrunk to it before they upload, so the full image is never sent. The server shrinks
+ * the ones the browser cannot.
+ *
  * @param {Array<{key: string, width: number|null, height: number|null, crop: boolean}>} sizes
  * @param {string[]} types The MIME types of the images to resize.
+ * @param {number|null} maxSize The longest side images are shrunk to, or null to upload them as they are.
  */
-export function imageSizes(sizes, types) {
+export function imageSizes(sizes, types, maxSize = null) {
     return {
+        /** The number of choices of files whose images are being shrunk, which upload once they are. */
+        shrinking: 0,
+
         /** The resized images of each chosen image, keyed by the name and size of its upload, like `beach.jpg|52811`. */
         resizing: new Map(),
 
@@ -23,6 +30,45 @@ export function imageSizes(sizes, types) {
 
         /** Resized images are sent one image at a time, as they go through the same property. */
         sendingQueue: Promise.resolve(),
+
+        /**
+         * Hold back the files chosen in the dropzone's file input until their images are shrunk, then choose the shrunk ones instead,
+         * so everything listening to the input, like Livewire, only gets these. Needs to listen while the event is captured.
+         *
+         * @param {Event} event
+         */
+        shrink(event) {
+            const input = event.target;
+
+            if (!maxSize || event.detail?.shrunk || !(input instanceof HTMLInputElement) || input.type !== "file") {
+                return;
+            }
+
+            const files = [...input.files];
+
+            if (!files.some((file) => types.includes(file.type))) {
+                return;
+            }
+
+            event.stopImmediatePropagation();
+            this.shrinking++;
+
+            this.resizingQueue = this.resizingQueue
+                .then(async () => {
+                    const chosen = new DataTransfer();
+
+                    for (const file of files) {
+                        chosen.items.add(types.includes(file.type) ? await shrinkImage(file, maxSize) : file);
+                    }
+
+                    if (input.isConnected) {
+                        input.files = chosen.files;
+                        input.dispatchEvent(new CustomEvent("change", { bubbles: true, detail: { shrunk: true } }));
+                    }
+                })
+                .catch(() => {})
+                .finally(() => this.shrinking--);
+        },
 
         /**
          * Start resizing the images chosen in the dropzone's file input.
@@ -70,6 +116,20 @@ export function imageSizes(sizes, types) {
                     this.sendSizes(key, resized, CENTRE);
                 }
             }
+        },
+
+        /**
+         * Remove the uploaded files the component stored, taking them out of its property, from the list of the file upload holding
+         * the input. The file upload keeps them otherwise, as it only removes files it saw in the property.
+         *
+         * @param {HTMLInputElement} input
+         */
+        forgetStored(input) {
+            const upload = window.Alpine.$data(input);
+            const isStored = (file) => file.status === "ready" && !file.tmp && !file.existing;
+
+            upload.files.filter((file) => isStored(file) && file.blob).forEach((file) => URL.revokeObjectURL(file.url));
+            upload.files = upload.files.filter((file) => !isStored(file));
         },
 
         /**
@@ -122,6 +182,31 @@ export function imageSizes(sizes, types) {
                 .catch(() => {});
         },
     };
+}
+
+/**
+ * The image shrunk to fit in the maximum size, in its format, or the image itself when it is not larger, or the browser cannot
+ * decode or encode it.
+ *
+ * @param {File} file
+ * @param {number} maxSize
+ * @returns {Promise<File>}
+ */
+export async function shrinkImage(file, maxSize) {
+    try {
+        const bitmap = await decode(file);
+
+        try {
+            const target = dimensions({ width: maxSize, height: maxSize, crop: false }, bitmap.width, bitmap.height);
+            const blob = target ? await draw(bitmap, null, target, file.type) : null;
+
+            return blob?.type === file.type ? new File([blob], file.name, { type: file.type, lastModified: file.lastModified }) : file;
+        } finally {
+            bitmap.close();
+        }
+    } catch {
+        return file;
+    }
 }
 
 /**

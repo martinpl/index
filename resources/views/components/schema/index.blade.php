@@ -9,12 +9,23 @@
 <x-ui.field-group {{ $attributes->class(['max-w-lg' => ! $lastLayout]) }}>
     @foreach ($schema as $child)
         @if ($child instanceof \App\Schema\Field)
-            <x-dynamic-component
-                :component="$child->isPopover() ? 'schema.popover' : $child->view"
-                :field="$child"
-                :path="$path.'.'.$child->name"
-                :value="$values[$child->name] ?? null"
-            />
+            @if ($child->getShowWhen())
+                <x-schema.show-when :field="$child" :$path :$values>
+                    <x-dynamic-component
+                        :component="$child->isPopover() ? 'schema.popover' : $child->view"
+                        :field="$child"
+                        :path="$path.'.'.$child->name"
+                        :value="$values[$child->name] ?? null"
+                    />
+                </x-schema.show-when>
+            @else
+                <x-dynamic-component
+                    :component="$child->isPopover() ? 'schema.popover' : $child->view"
+                    :field="$child"
+                    :path="$path.'.'.$child->name"
+                    :value="$values[$child->name] ?? null"
+                />
+            @endif
         @else
             <x-dynamic-component
                 :component="$child->view"

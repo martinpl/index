@@ -6,6 +6,8 @@ use App\Entries\Page;
 use App\Facades\EntryType;
 use App\Facades\Theme;
 use App\Models\Entry;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 
@@ -13,13 +15,19 @@ class IndexController extends Controller
 {
     /**
      * Show the published entry at the path, or the page shown when a page is not found, with a not found status,
-     * like at the path of that page itself.
+     * like at the path of that page itself. The home page is only shown at the root of the site, where its own path
+     * redirects to, without browsers remembering it, as another page may become the home page.
      */
-    public function __invoke(?string $path = null): Response
+    public function __invoke(Request $request, ?string $path = null): Response|RedirectResponse
     {
         abort_if(Theme::isHeadless(), 404);
 
-        $entry = $this->findEntry(trim($path ?? '', '/'));
+        $path = trim($path ?? '', '/');
+        $entry = $this->findEntry($path);
+
+        if ($path && $entry instanceof Page && $entry->role() === 'home') {
+            return redirect()->to(url()->query('/', $request->query()), 301, ['Cache-Control' => 'no-cache']);
+        }
 
         if ($entry && ! ($entry instanceof Page && $entry->role() === Page::NOT_FOUND)) {
             return $this->show($entry);

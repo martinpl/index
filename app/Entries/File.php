@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 
@@ -234,6 +235,28 @@ class File extends InternalEntry
     }
 
     /**
+     * The longest side the image is still to be shrunk to in the background, in pixels, or null when it is kept as it is, like
+     * the images added before the site had a maximum image size.
+     */
+    public function shrinkTo(): ?int
+    {
+        return $this->getMeta('metadata', [])['shrink_to'] ?? null;
+    }
+
+    /**
+     * Record that the image is not to be shrunk any more, with the size and dimensions it has since, if it was.
+     *
+     * @param  array{filesize?: int, width?: int, height?: int}  $shrunk
+     */
+    public function recordShrunk(array $shrunk = []): void
+    {
+        // Read again, as the sizes resized in the browser may be recorded meanwhile.
+        $this->unsetRelation('meta');
+
+        $this->setMeta('metadata', Arr::except([...$this->getMeta('metadata', []), ...$shrunk], 'shrink_to'), 'core');
+    }
+
+    /**
      * Whether the file is an image of known dimensions that can be resized to the registered image sizes.
      */
     public function hasSizes(): bool
@@ -380,15 +403,16 @@ class File extends InternalEntry
     }
 
     /**
-     * Resize the image to the sizes it is missing in the background, like sizes registered by a theme after it was added. The image is
-     * resized once at a time, so the sizes it is missing meanwhile are not resized again before then.
+     * Resize the image to the sizes it is missing in the background, like sizes registered by a theme after it was added, and shrink
+     * it when it was uploaded larger than the maximum image size. The image is resized once at a time, so the sizes it is missing
+     * meanwhile are not resized again before then.
      *
      * @param  bool  $resizedInBrowser  Whether the browser resizes the image first, so it is resized only `BROWSER_RESIZE_MINUTES` later,
      *                                  to the sizes the browser does not send by then, unless the browser cannot resize images of its type.
      */
     public function generateMissingSizes(bool $resizedInBrowser = false): void
     {
-        if ($this->missingSizes()) {
+        if ($this->missingSizes() || $this->shrinkTo()) {
             GenerateImageSizes::dispatch($this)->delay($resizedInBrowser && $this->isBrowserResizable() ? now()->addMinutes(self::BROWSER_RESIZE_MINUTES) : null);
 
             // Resized now when the queue is sync.

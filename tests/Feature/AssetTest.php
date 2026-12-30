@@ -9,8 +9,11 @@ use App\Facades\Filter;
 use App\Facades\Theme;
 use App\Support\PackageServiceProvider;
 use Illuminate\Support\Facades\File;
+use Tests\Concerns\ChangesPackages;
 
 use function Pest\Laravel\artisan;
+
+pest()->use(ChangesPackages::class);
 
 beforeEach(function (): void {
     File::ensureDirectoryExists(public_path('themes/shop/css'));

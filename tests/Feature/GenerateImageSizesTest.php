@@ -5,7 +5,9 @@ use App\Entries\File;
 use App\Facades\ImageSizes;
 use App\Foundation\ImageSizes as ImageSizesRegistry;
 use App\Jobs\GenerateImageSizes;
+use App\Models\Setting;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Gif\Builder;
 use Intervention\Gif\Decoder;
@@ -134,4 +136,58 @@ test('crops the cropped sizes again around the focus point of the image, keeping
     $cropped = imagecreatefromstring(Storage::disk('public')->get($sizes['thumbnail']['path']));
     expect(imagecolorsforindex($cropped, imagecolorat($cropped, 250, 150)))->toMatchArray(['red' => 255, 'blue' => 0]);
     Storage::disk('public')->assertMissing($thumbnail['path']);
+});
+
+test('shrinks uploaded images larger than the maximum image size, turned the way they are shown', function () {
+    Storage::fake('public');
+    Setting::set('max_image_size', 1000, 'core');
+
+    $file = app(StoreFile::class)(jpegWithOrientation(2000, 1200, 6));
+
+    $contents = Storage::disk('public')->get($file->filePath());
+    expect(getimagesizefromstring($contents))->toMatchArray([0 => 600, 1 => 1000, 'mime' => 'image/jpeg'])
+        ->and([$file->width(), $file->height(), $file->fileSize()])->toBe([600, 1000, strlen($contents)])
+        ->and($file->shrinkTo())->toBeNull()
+        ->and($file->recordedSizes()['medium'])->toMatchArray(['width' => 461, 'height' => 768]);
+});
+
+test('shrinks images the browser sent all the sizes of', function () {
+    Storage::fake('public');
+    Setting::set('max_image_size', 1000, 'core');
+    Queue::fake([GenerateImageSizes::class]);
+    $file = app(StoreFile::class)(UploadedFile::fake()->image('beach.jpg', 2000, 1200));
+    $file->recordSizes(ImageSizes::list()->map(fn (array $size): array => ['signature' => $size['signature']])->all());
+
+    (new GenerateImageSizes($file))->handle();
+
+    expect([$file->width(), $file->height()])->toBe([1000, 600])
+        ->and($file->missingSizes())->toBe([]);
+});
+
+test('keeps images as uploaded when shrinking is off, and the ones added before it was turned on', function () {
+    Storage::fake('public');
+    Setting::set('shrink_images', false, 'core');
+    Setting::set('max_image_size', 1000, 'core');
+    $upload = UploadedFile::fake()->image('beach.jpg', 2000, 1200);
+    $contents = $upload->getContent();
+
+    $file = app(StoreFile::class)($upload);
+    Setting::set('shrink_images', true, 'core');
+    GenerateImageSizes::dispatch($file);
+
+    expect(Storage::disk('public')->get($file->filePath()))->toBe($contents)
+        ->and(File::find($file->id)->width())->toBe(2000);
+});
+
+test('keeps images that cannot be decoded as uploaded, not to try shrinking them again', function () {
+    Storage::fake('public');
+    $file = File::factory()->create();
+    $file->setMeta('metadata', ['width' => 5000, 'height' => 4000, 'shrink_to' => 1000], 'core');
+    Storage::disk('public')->put($file->filePath(), 'not an image');
+
+    GenerateImageSizes::dispatch($file);
+
+    $file = File::find($file->id);
+    expect(Storage::disk('public')->get($file->filePath()))->toBe('not an image')
+        ->and([$file->width(), $file->shrinkTo()])->toBe([5000, null]);
 });
