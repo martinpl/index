@@ -8,7 +8,7 @@
                 wire:key="term-{{ $term->id }}"
                 @style(['padding-left: '.($depth * 1.25).'rem' => $depth])
             >
-                <x-ui.checkbox native id="term-{{ $term->id }}" :value="$term->id" wire:model="terms.{{ $termType }}" />
+                <x-ui.checkbox id="term-{{ $term->id }}" :value="$term->id" wire:model="terms.{{ $termType }}" />
                 <x-ui.field-label for="term-{{ $term->id }}" class="font-normal">{{ $term->name }}</x-ui.field-label>
             </x-ui.field>
         @endforeach

@@ -23,6 +23,8 @@ abstract class Field extends Component
      */
     protected array $rules = [];
 
+    protected bool $popover = false;
+
     /**
      * Reads the value of the field from a model, instead of its meta, see `accessor()`.
      */
@@ -118,6 +120,22 @@ abstract class Field extends Component
         return [$path => Str::lower($this->getLabel())];
     }
 
+    /**
+     * Show only the label and the value of the field, opening the field in a popover, like the status in the editor of
+     * entries, for fields holding a short text or an option.
+     */
+    public function popover(bool $condition = true): static
+    {
+        $this->popover = $condition;
+
+        return $this;
+    }
+
+    public function isPopover(): bool
+    {
+        return $this->popover;
+    }
+
     public function getFields(): array
     {
         return [$this];
@@ -132,9 +150,27 @@ abstract class Field extends Component
     }
 
     /**
+     * Normalize a submitted or stored value into the plain one to store and to show in the JSON API, the one the field holds
+     * unless they differ, like dates, which are serialized in UTC.
+     */
+    public function serialize(mixed $value): mixed
+    {
+        return $this->cast($value);
+    }
+
+    /**
+     * The text showing the value to people, or null for none, even for a value that is not valid, as it may be shown before
+     * it is validated.
+     */
+    public function format(mixed $value): ?string
+    {
+        return is_scalar($value) && filled($value) ? (string) $value : null;
+    }
+
+    /**
      * Read or store the value of the field otherwise than as the meta of the model named after it, like the role a page is
-     * assigned to: `get` reads it from the model, even one being added, and `set` stores the cast value for the model, given
-     * both and the owner of the meta schema holding the field.
+     * assigned to: `get` reads it from the model, even one being added, and `set` stores the serialized value for the model,
+     * given both and the owner of the meta schema holding the field.
      */
     public function accessor(?Closure $get = null, ?Closure $set = null): static
     {
@@ -158,8 +194,9 @@ abstract class Field extends Component
     }
 
     /**
-     * Store the cast value of the field for the model: by its accessor, or as the meta of the model named after the field,
-     * owned by the given owner, forgetting an empty value.
+     * Store the serialized value of the field for the model: by its accessor, or as the meta of the model named after the
+     * field, owned by the given owner, forgetting an empty value and the default one, which is read when none is stored, so
+     * models follow the default when it changes.
      */
     public function store(Entry|Term|User $model, mixed $value, string $owner): void
     {
@@ -169,7 +206,9 @@ abstract class Field extends Component
             return;
         }
 
-        $model->setMeta($this->name, $value, $owner);
+        $isDefault = $value === $this->serialize($this->getDefault());
+
+        $model->setMeta($this->name, $isDefault ? null : $value, $owner);
     }
 
     /**

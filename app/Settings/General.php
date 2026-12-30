@@ -4,6 +4,7 @@ namespace App\Settings;
 
 use App\Entries\File;
 use App\Facades\Role;
+use App\Schema\Combobox;
 use App\Schema\Component;
 use App\Schema\FilePicker;
 use App\Schema\Select;
@@ -59,16 +60,14 @@ class General
                         ->options(fn (): array => Role::list()->map(fn (array $role): string => __($role['name']))->all()),
                 ]),
                 Tab::make('localization')->label(__('Localization'))->schema([
-                    Select::make('locale')
+                    Combobox::make('locale')
                         ->label(__('Language'))
                         ->options(static::locales(...))
-                        ->searchable()
                         ->default(config('app.locale')),
-                    Select::make('timezone')
+                    Combobox::make('timezone')
                         ->label(__('Timezone'))
                         ->description(__('Dates are shown in this timezone.'))
                         ->options(fn (): array => array_combine($timezones = DateTimeZone::listIdentifiers(), $timezones))
-                        ->searchable()
                         ->default('UTC'),
                     Text::make('date_format')
                         ->label(__('Date format'))

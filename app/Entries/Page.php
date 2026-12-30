@@ -8,7 +8,7 @@ use App\Listing\Action;
 use App\Listing\Tab;
 use App\Models\Entry;
 use App\Models\Setting;
-use App\Schema\Select;
+use App\Schema\Radio;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -34,11 +34,11 @@ class Page extends Entry
     public ?string $templateRole = null;
 
     /**
-     * @return array{name?: string, slug?: string, icon?: string, can?: string}
+     * @return array{name?: string, slug?: string, icon?: string, can?: string, hierarchical?: bool}
      */
     public static function config(): array
     {
-        return ['slug' => '', 'icon' => 'lucide-file'];
+        return ['slug' => '', 'icon' => 'lucide-file', 'hierarchical' => true];
     }
 
     /**
@@ -47,13 +47,16 @@ class Page extends Entry
     public static function schema(): array
     {
         return [
-            Select::make('role')
+            Radio::make('role')
+                ->position(15)
                 ->label(__('Role'))
                 ->options(fn (): array => array_map(__(...), static::roles()))
+                ->clearable()
                 ->accessor(
                     get: fn (Page $page): ?string => in_array($role = $page->role(), array_keys(static::roles()), true) ? $role : null,
                     set: fn (Page $page, ?string $role) => $page->assignRole($role),
-                ),
+                )
+                ->popover(),
         ];
     }
 

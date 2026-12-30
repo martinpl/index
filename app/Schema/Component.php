@@ -20,6 +20,8 @@ abstract class Component
      */
     protected bool|Closure $visible = true;
 
+    protected int $position = 100;
+
     /**
      * Render the component with the given Blade component instead, like `settings.date-format`.
      */
@@ -45,6 +47,21 @@ abstract class Component
     public function isVisible(): bool
     {
         return (bool) value($this->visible);
+    }
+
+    /**
+     * Show the component before the ones of its parent with a higher position, keeping the order of those sharing one.
+     */
+    public function position(int $position): static
+    {
+        $this->position = $position;
+
+        return $this;
+    }
+
+    public function getPosition(): int
+    {
+        return $this->position;
     }
 
     /**

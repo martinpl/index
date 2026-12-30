@@ -195,6 +195,29 @@ class Entry extends Model
     }
 
     /**
+     * The names of the entries this entry may be put under, keyed by their ID: the ones of its type that are not trashed,
+     * besides its current parent, leaving out itself and the entries under it.
+     *
+     * @return array<int, string>
+     */
+    public function parentChoices(): array
+    {
+        $entries = self::query()->withAnyStatus()->whereType($this->type)->orderBy('name')->get(['id', 'type', 'status', 'name', 'parent_id']);
+        $excluded = $under = $this->exists ? [$this->getKey()] : [];
+
+        while ($under) {
+            $under = array_diff($entries->whereIn('parent_id', $under)->modelKeys(), $excluded);
+            $excluded = [...$excluded, ...$under];
+        }
+
+        return $entries
+            ->except($excluded)
+            ->reject(fn (Entry $entry): bool => $entry->trashed() && $entry->getKey() !== $this->parent_id)
+            ->pluck('name', 'id')
+            ->all();
+    }
+
+    /**
      * @return BelongsToMany<Term, $this>
      */
     public function terms(): BelongsToMany

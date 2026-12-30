@@ -8,7 +8,7 @@
     wire:key="{{ Str::slug(str_replace('.', '-', $path).'-collapsible-'.$field->label) }}"
     :open="$invalid"
     data-invalid="{{ $invalid ? 'true' : 'false' }}"
-    class="group/collapsible border-t pt-4"
+    class="group/collapsible"
     x-bind:data-state="open ? 'open' : 'closed'"
     x-init="
         new MutationObserver(() => {
@@ -17,7 +17,7 @@
     "
 >
     <x-ui.sidebar-group-label
-        class="group/label text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground w-full text-sm"
+        class="group/label text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground -mx-2 text-sm"
         x-on:click="open = ! open"
         x-bind:data-state="open ? 'open' : 'closed'"
         role="button"
@@ -25,8 +25,8 @@
         {{ $field->label }}
         <x-lucide-chevron-right class="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
     </x-ui.sidebar-group-label>
-    <x-ui.collapsible-content class="mt-2">
-        <x-schema :schema="$field->getSchema()" :values="$value ?? []" :$path class="gap-4" />
+    <x-ui.collapsible-content>
+        <x-schema :schema="$field->getSchema()" :values="$value ?? []" :$path class="gap-4 py-2" />
     </x-ui.collapsible-content>
 </x-ui.collapsible>
 {{ $footer }}

@@ -102,5 +102,27 @@ test('entries that can no longer be commented on are not found', function (Closu
     expect(Comment::withAnyStatus()->count())->toBe(0);
 })->with([
     'its type without comments' => fn () => EntryType::removeFeature('post', 'comments'),
+    'closed' => fn (Entry $post) => $post->setMeta('comments', 'closed', 'plugins/comments'),
     'not published' => fn (Entry $post) => $post->update(['status' => 'draft']),
 ]);
+
+test('the editor closes and reopens the comments of an entry, storing nothing for open ones', function () {
+    actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage']));
+    $post = commentablePost();
+
+    $editor = Livewire::test('pages::dashboard.entry', ['type' => 'post', 'entry' => $post->id])->assertSet('values.comments', 'open')->assertSeeInOrder(['Comments', 'Open']);
+    $editor->call('save')->assertHasNoErrors();
+    expect($post->fresh()->hasMeta('comments'))->toBeFalse();
+
+    $editor->set('values.comments', 'closed')->call('save')->assertHasNoErrors()->assertSet('values.comments', 'closed');
+    expect($post->fresh()->getMeta('comments'))->toBe('closed');
+
+    $editor->set('values.comments', 'open')->call('save')->assertHasNoErrors();
+    expect($post->fresh()->hasMeta('comments'))->toBeFalse();
+});
+
+test('the editors of the entries of types without comments have no field closing them', function () {
+    actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage']));
+
+    expect(Livewire::test('pages::dashboard.entry', ['type' => 'page'])->get('values'))->not->toHaveKey('comments');
+});

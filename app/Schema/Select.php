@@ -2,29 +2,27 @@
 
 namespace App\Schema;
 
+use App\Schema\Concerns\CanBeLive;
+use App\Schema\Concerns\HasPlaceholder;
 use Closure;
 use Illuminate\Validation\Rule;
 
 class Select extends Field
 {
+    use CanBeLive;
+    use HasPlaceholder;
+
     public string $view = 'schema.select';
 
     /**
-     * @var array<string, string>|Closure(): array<string, string>
+     * @var array<int|string, string>|Closure(): array<int|string, string>
      */
     protected array|Closure $options = [];
 
-    protected bool $searchable = false;
-
-    protected bool $live = false;
+    protected bool $clearable = false;
 
     /**
-     * The text shown while no option is chosen, or null for a generic one.
-     */
-    public ?string $placeholder = null;
-
-    /**
-     * @param  array<string, string>|Closure(): array<string, string>  $options  Labels keyed by value.
+     * @param  array<int|string, string>|Closure(): array<int|string, string>  $options  Labels keyed by value.
      */
     public function options(array|Closure $options): static
     {
@@ -34,48 +32,38 @@ class Select extends Field
     }
 
     /**
-     * @return array<string, string>
+     * The options, resolved once, as they may be queried.
+     *
+     * @return array<int|string, string>
      */
     public function getOptions(): array
     {
-        return value($this->options);
-    }
-
-    public function placeholder(string $placeholder): static
-    {
-        $this->placeholder = $placeholder;
-
-        return $this;
+        return $this->options = value($this->options);
     }
 
     /**
-     * Let the options be searched, for long lists.
+     * Let the chosen option be cleared, choosing none.
      */
-    public function searchable(bool $condition = true): static
+    public function clearable(bool $condition = true): static
     {
-        $this->searchable = $condition;
+        $this->clearable = $condition;
 
         return $this;
     }
 
-    public function isSearchable(): bool
+    public function isClearable(): bool
     {
-        return $this->searchable;
+        return $this->clearable;
     }
 
     /**
-     * Send the option as soon as it is chosen, for what the page shows by it, like the layout around the blocks being edited.
+     * The options to choose from, after one choosing none, named by the placeholder, when the field is clearable.
+     *
+     * @return array<int|string, string>
      */
-    public function live(bool $condition = true): static
+    public function getChoices(): array
     {
-        $this->live = $condition;
-
-        return $this;
-    }
-
-    public function isLive(): bool
-    {
-        return $this->live;
+        return $this->clearable ? ['' => $this->placeholder ?? __('None')] + $this->getOptions() : $this->getOptions();
     }
 
     public function getRules(string $path): array
@@ -86,5 +74,13 @@ class Select extends Field
     public function cast(mixed $value): ?string
     {
         return blank($value) ? null : (string) $value;
+    }
+
+    /**
+     * The label of the chosen option.
+     */
+    public function format(mixed $value): ?string
+    {
+        return is_scalar($value) ? $this->getOptions()[(string) $value] ?? null : null;
     }
 }

@@ -31,7 +31,7 @@ test('entries are edited in the default layout until another is chosen, storing 
     $landing = Layout::factory()->create(['name' => 'Landing']);
     $page = Entry::factory()->create(['type' => 'page']);
 
-    $editor = pageEditor($page)->assertSet('values.layout', null)->assertSee('Landing');
+    $editor = pageEditor($page)->assertSet('values.layout', 'default')->assertSee('Landing');
 
     $editor->set('values.layout', $landing->slug)->call('save')->assertHasNoErrors();
 
@@ -69,7 +69,7 @@ test('offers the layouts added by packages before they are saved with edits, lin
     Layouts::register('default', ['name' => 'Main', 'content' => [['type' => 'content']]], 'themes/acme');
 
     pageEditor()
-        ->assertSet('values.layout', null)
+        ->assertSet('values.layout', 'default')
         ->assertSee(['Main', route('dashboard.entries.create', ['type' => 'layout', 'from' => 'default'])]);
 
     expect(Layout::withAnyStatus()->count())->toBe(0);
@@ -161,6 +161,6 @@ test('links to editing the chosen layout only for users who can manage themes', 
 
     actingAs(tap(User::factory()->create())->grantAbilities(['entries.manage']));
 
-    pageEditor($page)->assertSet('values.layout', null)->assertDontSee(route('dashboard.entries.edit', ['layout', $default]));
+    pageEditor($page)->assertSet('values.layout', 'default')->assertDontSee(route('dashboard.entries.edit', ['layout', $default]));
     get(route('dashboard.entries.edit', ['layout', $default]))->assertForbidden();
 });

@@ -2,13 +2,15 @@
 
 namespace App\Schema;
 
+use App\Schema\Concerns\HasPlaceholder;
+
 class Text extends Field
 {
+    use HasPlaceholder;
+
     public string $view = 'schema.text';
 
     public string $type = 'text';
-
-    public ?string $placeholder = null;
 
     /**
      * Render the input as another text-like type, such as `email` or `url`.
@@ -16,13 +18,6 @@ class Text extends Field
     public function type(string $type): static
     {
         $this->type = $type;
-
-        return $this;
-    }
-
-    public function placeholder(string $placeholder): static
-    {
-        $this->placeholder = $placeholder;
 
         return $this;
     }

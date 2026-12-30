@@ -9,8 +9,11 @@ use App\Facades\Meta;
 use App\Facades\TermType;
 use App\Models\Entry;
 use App\Models\Term;
+use App\Models\User;
+use App\Schema\Combobox;
 use App\Schema\Component as SchemaComponent;
-use App\Schema\Select;
+use App\Schema\DateTime;
+use App\Schema\Radio;
 use App\Schema\Text;
 use App\Schema\WithSchema;
 use Illuminate\Contracts\View\View;
@@ -29,6 +32,8 @@ new class extends Component
 {
     use WithBlocks;
     use WithSchema;
+
+    const ATTRIBUTES = ['slug', 'status', 'date', 'user_id', 'parent_id'];
 
     public string $type;
 
@@ -87,11 +92,11 @@ new class extends Component
             throw $exception;
         }
 
-        $values = $form->cast($this->values);
+        $values = $form->serialize($this->values);
         $entry = $saveEntry($this->record ?? new ($this->model())(['type' => $this->type, 'user_id' => Auth::id(), 'owner' => 'core']), [
             'name' => $this->name,
-            ...Arr::only($values, ['slug', 'status']),
-            'meta' => Arr::except($values, ['slug', 'status']),
+            ...Arr::only($values, self::ATTRIBUTES),
+            'meta' => Arr::except($values, self::ATTRIBUTES),
             'blocks' => $this->blocks,
             'terms' => $this->termTypes()->map(fn (array $termType): array => array_map(intval(...), $this->terms[$termType['key']] ?? []))->all(),
         ]);
@@ -169,28 +174,66 @@ new class extends Component
     }
 
     /**
-     * Fill the status, slug and meta from the entry being edited, or from the new one being added.
+     * Fill the attributes and meta from the entry being edited, or from the new one being added, by the current user.
      */
     protected function fillEntryValues(Entry $entry): void
     {
-        $this->fillValues([...$entry->metaValues(), 'slug' => $entry->slug, 'status' => enum_value($entry->status ?? EntryType::defaultStatus($this->type))]);
+        $this->fillValues([
+            ...$entry->metaValues(),
+            'slug' => $entry->slug,
+            'status' => enum_value($entry->status ?? EntryType::defaultStatus($this->type)),
+            'date' => $entry->date,
+            'user_id' => $entry->exists ? $entry->user_id : Auth::id(),
+            'parent_id' => $entry->parent_id,
+        ]);
     }
 
     /**
+     * The attributes, at positions leaving room for meta between them, and the meta, which follows them unless its position
+     * is lower, see `Component::position()`.
+     *
      * @return list<SchemaComponent>
      */
     protected function schema(): array
     {
+        $isInternal = $this->model()::isInternal();
+
         return [
-            Select::make('status')
+            Radio::make('status')
+                ->position(10)
                 ->label(__('Status'))
                 ->options($statuses = EntryType::statuses($this->type)->map(fn (array $status): string => __($status['name']))->all())
                 ->default(enum_value(EntryType::defaultStatus($this->type)))
                 ->required()
-                ->visible($statuses !== []),
+                ->visible($statuses !== [])
+                ->popover(),
             Text::make('slug')
+                ->position(20)
                 ->label(__('Slug'))
-                ->rules('alpha_dash', 'lowercase', 'max:255', Rule::unique(Entry::class, 'slug')->where('type', $this->type)->ignore($this->record)),
+                ->rules('alpha_dash', 'lowercase', 'max:255', Rule::unique(Entry::class, 'slug')->where('type', $this->type)->ignore($this->record))
+                ->popover(),
+            DateTime::make('date')
+                ->position(30)
+                ->label(__('Date'))
+                ->placeholder(__('Now'))
+                ->live()
+                ->visible(! $isInternal)
+                ->popover(),
+            Combobox::make('user_id')
+                ->position(40)
+                ->label(__('Author'))
+                ->options(fn (): array => User::orderBy('name')->pluck('name', 'id')->all())
+                // Only an entry whose author was deleted has none.
+                ->when(! $this->record || $this->record->user_id, fn (Combobox $author): Combobox => $author->required())
+                ->visible(! $isInternal)
+                ->popover(),
+            Combobox::make('parent_id')
+                ->position(50)
+                ->label(__('Parent'))
+                ->options(fn (): array => ($this->record ?? new ($this->model())(['type' => $this->type]))->parentChoices())
+                ->clearable()
+                ->visible(EntryType::get($this->type)['hierarchical'])
+                ->popover(),
             ...Meta::group(EntryType::metaLocations($this->type))->getSchema(),
         ];
     }
@@ -260,7 +303,7 @@ new class extends Component
             @if ($selectedBlock)
                 <x-block-editor.settings :$blocks :$blockTypes :$selectedBlock />
             @else
-                <x-schema :$schema :$values />
+                <x-schema :$schema :$values class="gap-1" />
             @endif
         </div>
     </aside>

@@ -5,6 +5,7 @@ use App\Models\User;
 use Comments\CommentsServiceProvider;
 use Comments\Entries\Comment;
 use Comments\Enums\CommentStatus;
+use Comments\Settings\Discussion;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\ComponentAttributeBag;
@@ -14,7 +15,7 @@ use Livewire\Component;
 
 /**
  * The approved comments of a published entry of a type with the comments feature, oldest first, and the form commenting on
- * it. Guests give their name and email, while users comment as themselves, and bots filling in the `website` field, hidden
+ * it, unless it is closed. Guests give their name and email, while users comment as themselves, and bots filling in the `website` field, hidden
  * from people, are turned away. Comments are approved right away when posted by users who may moderate them or when the
  * site does not moderate them, and pending otherwise. Themes restyle it with their own `blocks.comments` view.
  */
@@ -76,7 +77,7 @@ new class extends Component
      */
     public function post(): void
     {
-        abort_unless($this->entry?->hasFeature('comments'), 404);
+        abort_unless($this->entry && Discussion::isOpen($this->entry), 404);
 
         $user = auth()->user();
         $validated = $this->validate([
@@ -117,4 +118,5 @@ new class extends Component
     'attributes' => new ComponentAttributeBag($blockAttributes),
     'entry' => $this->entry,
     'comments' => $this->comments,
+    'isOpen' => $this->entry && Discussion::isOpen($this->entry),
 ])

@@ -43,6 +43,17 @@ class Repeater extends Field
             ->all();
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function serialize(mixed $value): array
+    {
+        return collect(is_array($value) ? $value : [])
+            ->map($this->serializeChildren(...))
+            ->values()
+            ->all();
+    }
+
     public function getFileIds(mixed $value): array
     {
         return array_merge(...array_map($this->childFileIds(...), is_array($value) ? array_values($value) : []));

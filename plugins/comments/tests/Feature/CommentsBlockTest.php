@@ -85,3 +85,14 @@ test('renders the comments with the attributes of the block, and the scripts of 
         ->assertSee('wire:snapshot', false)
         ->assertSee('livewire.js', false);
 });
+
+test('closed entries keep showing their comments without the form, and nothing when they have none', function () {
+    $post = Entry::factory()->published()->create(['type' => 'post']);
+    $post->setMeta('comments', 'closed', 'plugins/comments');
+
+    get($post->url())->assertOk()->assertDontSee(['id="comments"', 'Comments are closed.'], false);
+
+    commentOn($post, ['content' => 'First!']);
+
+    get($post->url())->assertOk()->assertSee(['First!', 'Comments are closed.'])->assertDontSee('Leave a comment');
+});

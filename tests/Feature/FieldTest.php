@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\Setting;
+use App\Schema\Combobox;
 use App\Schema\Component;
+use App\Schema\DateTime;
 use App\Schema\Group;
 use App\Schema\Links;
 use App\Schema\Number;
@@ -131,13 +134,16 @@ test('layout components hold their fields among the values of their parent', fun
         ->and(validateSchema($form->getSchema(), []))->toBe(['values.subtitle' => ['The subtitle field is required.']]);
 });
 
-test('searchable select fields render a combobox', function () {
+test('combobox fields render their options to be searched, with one choosing none when clearable', function () {
     $this->withViewErrors([]);
-    $render = fn (Select $field): string => Blade::render('<x-dynamic-component :component="$field->view" :$field path="values.layout" />', ['field' => $field]);
-    $field = Select::make('layout')->options(['wide' => 'Wide', 'narrow' => 'Narrow']);
+    $field = Combobox::make('layout')->options(['wide' => 'Wide', 'narrow' => 'Narrow']);
+    $render = fn (): string => Blade::render('<x-dynamic-component :component="$field->view" :$field path="values.layout" />', ['field' => $field]);
 
-    expect($render($field))->not->toContain('data-slot="combobox"')
-        ->and($render($field->searchable()))->toContain('data-slot="combobox"', 'Narrow');
+    expect($render())->toContain('data-slot="combobox"', 'Narrow')->not->toContain('None');
+
+    $field->clearable();
+
+    expect($render())->toContain('None');
 });
 
 test('radio fields render a radio for each option', function () {
@@ -165,4 +171,66 @@ test('repeater fields add and remove the rows of their path', function () {
 test('fields can be rendered with another component', function () {
     expect(Radio::make('format')->view)->toBe('schema.radio')
         ->and(Radio::make('format')->view('settings.date-format')->view)->toBe('settings.date-format');
+});
+
+test('date and time fields hold the time of the site and store it in UTC, also inside groups and repeaters', function () {
+    Setting::set('timezone', 'Europe/Warsaw', 'core');
+    $form = Group::make('values')->schema([
+        DateTime::make('starts_at'),
+        Repeater::make('sessions')->schema([Group::make('time')->schema([DateTime::make('at')])]),
+    ]);
+    $held = ['starts_at' => '2026-07-01T12:20:30', 'sessions' => [['time' => ['at' => '2026-01-05T08:00:00']]]];
+    $stored = ['starts_at' => '2026-07-01T10:20:30Z', 'sessions' => [['time' => ['at' => '2026-01-05T07:00:00Z']]]];
+
+    expect($form->serialize($held))->toBe($stored)
+        ->and($form->serialize($stored))->toBe($stored)
+        ->and($form->cast($stored))->toBe($held)
+        ->and($form->cast($held))->toBe($held);
+});
+
+test('links fields store no links leading to a URL the site may not link to', function () {
+    $form = Group::make('values')->schema([Links::make('links')]);
+
+    expect($form->serialize(['links' => [['label' => 'Bad', 'url' => 'javascript:alert(1)'], ['label' => 'About', 'url' => '/about']]]))
+        ->toBe(['links' => [['label' => 'About', 'url' => '/about']]]);
+});
+
+test('fields format their value for people', function () {
+    Setting::set('timezone', 'Europe/Warsaw', 'core');
+    $layout = Select::make('layout')->options(['wide' => 'Wide']);
+    $date = DateTime::make('date');
+
+    expect(Text::make('title')->format('Home'))->toBe('Home')
+        ->and(Text::make('title')->format(''))->toBeNull()
+        ->and($layout->format('wide'))->toBe('Wide')
+        ->and($layout->format('missing'))->toBeNull()
+        ->and($layout->format(null))->toBeNull()
+        ->and($date->format('2026-07-01T10:20:00Z'))->toBe('2026-07-01 12:20')
+        ->and($date->format('2026-07-01T12:20'))->toBe('2026-07-01 12:20')
+        ->and($date->format('soon'))->toBeNull()
+        ->and($date->format(null))->toBeNull();
+});
+
+test('forms show their fields by position, keeping the order of the ones sharing one', function () {
+    $form = Group::make('values')->schema([
+        Text::make('title'),
+        Text::make('subtitle')->position(20),
+        Text::make('text'),
+        Text::make('badge')->position(10),
+    ]);
+
+    expect(array_column($form->getSchema(), 'name'))->toBe(['badge', 'subtitle', 'title', 'text']);
+});
+
+test('select fields resolve their options once', function () {
+    $resolved = 0;
+    $field = Select::make('author')->options(function () use (&$resolved): array {
+        $resolved++;
+
+        return ['1' => 'Jane'];
+    });
+
+    expect($field->getOptions())->toBe($field->getChoices())
+        ->and($field->format('1'))->toBe('Jane')
+        ->and($resolved)->toBe(1);
 });

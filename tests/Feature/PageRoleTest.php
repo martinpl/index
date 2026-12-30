@@ -68,6 +68,7 @@ test('the page editor assigns the page to a role, taking the role from the page 
 
     Livewire::test('pages::dashboard.entry', ['type' => 'page', 'entry' => $page->id])
         ->assertSet('values.role', 'home')
+        ->assertSeeInOrder(['data-value="home"', '$wire.$set(\'values.role\', null, false)', 'Clear'], false)
         ->set('values.role', 'missing')
         ->call('save')
         ->assertHasErrors('values.role')

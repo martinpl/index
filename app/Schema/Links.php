@@ -38,4 +38,12 @@ class Links extends Repeater
 
         return $links;
     }
+
+    /**
+     * @return list<array{label: string, url: string}>
+     */
+    public function serialize(mixed $value): array
+    {
+        return $this->cast($value);
+    }
 }

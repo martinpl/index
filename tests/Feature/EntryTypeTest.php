@@ -40,6 +40,7 @@ test('registers an entry type from a class', function () {
         'menu_position' => 10,
         'menu_badge' => null,
         'api' => true,
+        'hierarchical' => false,
         'features' => ['thumbnail', 'excerpt', 'layout'],
         'statuses' => [EntryStatus::Draft, EntryStatus::Publish],
         'model' => Product::class,

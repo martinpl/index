@@ -8,16 +8,16 @@
     "packages": [
         {
             "name": "anousss007/blatui",
-            "version": "v1.39.4",
+            "version": "v1.39.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/anousss007/blatui.git",
-                "reference": "485e3de101757ff811f8efb58a1f012dc8f411e9"
+                "reference": "d9b9cba1ca6938faa1831906f73ee67bcb8c7103"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/anousss007/blatui/zipball/485e3de101757ff811f8efb58a1f012dc8f411e9",
-                "reference": "485e3de101757ff811f8efb58a1f012dc8f411e9",
+                "url": "https://api.github.com/repos/anousss007/blatui/zipball/d9b9cba1ca6938faa1831906f73ee67bcb8c7103",
+                "reference": "d9b9cba1ca6938faa1831906f73ee67bcb8c7103",
                 "shasum": ""
             },
             "require": {
@@ -75,8 +75,8 @@
                 "issues": "https://github.com/anousss007/blatui/issues",
                 "source": "https://github.com/anousss007/blatui"
             },
-            "time": "2026-12-06T20:24:07+00:00",
-            "published-time": "2026-12-06T20:24:11+00:00"
+            "time": "2026-12-30T16:53:06+00:00",
+            "published-time": "2026-12-30T16:53:10+00:00"
         },
         {
             "name": "bacon/bacon-qr-code",

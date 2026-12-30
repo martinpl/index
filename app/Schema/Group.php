@@ -30,6 +30,11 @@ class Group extends Field
         return $this->castChildren($value);
     }
 
+    public function serialize(mixed $value): array
+    {
+        return $this->serializeChildren($value);
+    }
+
     public function getFileIds(mixed $value): array
     {
         return $this->childFileIds($value);

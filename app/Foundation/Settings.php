@@ -129,7 +129,7 @@ class Settings
     public function save(string $key, array $values): void
     {
         foreach ($this->fields($key) as $field) {
-            $value = $field->cast($values[$field->name] ?? null);
+            $value = $field->serialize($values[$field->name] ?? null);
 
             Setting::set($field->name, $value, $this->pages[$key]['owner'], $this->pages[$key]['autoload']);
         }

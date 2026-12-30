@@ -58,9 +58,10 @@ class EntryType extends Type
      * internal entries, which stay internal. The enum implements `EntryStatusContract`, whose config names the statuses, and tells which
      * ones of internal entries the site shows, like approved comments, while it only shows the published ones of the others.
      * The entry editor offers them, and the JSON API sets and filters the entries by them, while the listing only has tabs for
-     * published entries and drafts, which the `entries.{type}.tabs` filter changes.
+     * published entries and drafts, which the `entries.{type}.tabs` filter changes. The entries of a `hierarchical` type may
+     * be given a parent in the editor, like pages, whose path theirs then starts with.
      *
-     * @param  array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string|null, menu_parent?: string, menu_position?: int, menu_badge?: Closure(): int, api?: bool, features?: array<int|string, string|bool|array<string, mixed>>, statuses?: class-string<EntryStatusContract>|list<EntryStatusContract>, model?: class-string<Entry>}  $config
+     * @param  array{name?: string, slug?: string, icon?: string, can?: string, listing?: string, editor?: string|null, menu_parent?: string, menu_position?: int, menu_badge?: Closure(): int, api?: bool, hierarchical?: bool, features?: array<int|string, string|bool|array<string, mixed>>, statuses?: class-string<EntryStatusContract>|list<EntryStatusContract>, model?: class-string<Entry>}  $config
      */
     protected function attributes(string $key, array $config): array
     {
@@ -77,13 +78,14 @@ class EntryType extends Type
             'menu_position' => $config['menu_position'] ?? 10,
             'menu_badge' => $config['menu_badge'] ?? null,
             'api' => $config['api'] ?? true,
+            'hierarchical' => $config['hierarchical'] ?? false,
             'features' => [...$model::defaultFeatures(), ...$config['features'] ?? []],
             'statuses' => $this->statusCases($config['statuses'] ?? ($model::isInternal() ? [] : self::DEFAULT_STATUSES)),
         ];
     }
 
     /**
-     * Register the meta schema of the model of the entry type, shown before the other ones.
+     * Register the meta schema of the model of the entry type, shown right after the attributes of the entry.
      *
      * @param  array{key: string, model: class-string<Entry>, owner: string}  $type
      */

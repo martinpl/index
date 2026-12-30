@@ -11,7 +11,7 @@
 
 @if ($layouts)
     <div class="flex flex-col gap-3">
-        <x-schema.select :$field :$path :$value />
+        <x-schema.radio :$field :$path :$value />
 
         @if (array_key_exists($value, $layouts) && Gate::allows(EntryType::get(Layout::$type)['can']))
             <x-ui.button :href="Layout::named($value)->editUrl()" variant="outline" size="sm" target="_blank">

@@ -24,13 +24,17 @@ trait HasSchema
     }
 
     /**
-     * The visible child components.
+     * The visible child components, by position.
      *
      * @return list<Component>
      */
     public function getSchema(): array
     {
-        return array_values(array_filter(value($this->schema), fn (Component $component): bool => $component->isVisible()));
+        $visible = array_filter(value($this->schema), fn (Component $component): bool => $component->isVisible());
+
+        usort($visible, fn (Component $a, Component $b): int => $a->getPosition() <=> $b->getPosition());
+
+        return $visible;
     }
 
     /**
@@ -66,6 +70,20 @@ trait HasSchema
 
         return collect($this->getChildFields())
             ->mapWithKeys(fn (Field $field): array => [$field->name => $field->cast($values[$field->name] ?? $field->getDefault())])
+            ->all();
+    }
+
+    /**
+     * Serialize the given values with the child fields, dropping any value no child field holds.
+     *
+     * @return array<string, mixed>
+     */
+    protected function serializeChildren(mixed $values): array
+    {
+        $values = is_array($values) ? $values : [];
+
+        return collect($this->getChildFields())
+            ->mapWithKeys(fn (Field $field): array => [$field->name => $field->serialize($values[$field->name] ?? $field->getDefault())])
             ->all();
     }
 

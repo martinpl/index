@@ -10,9 +10,11 @@ use App\Facades\Filter;
 use App\Facades\Meta;
 use App\Facades\TermType;
 use App\Models\Entry;
+use App\Models\Setting;
 use App\Models\Site;
 use App\Models\Term;
 use App\Models\User;
+use App\Schema\DateTime;
 use App\Schema\Text;
 use Laravel\Sanctum\Sanctum;
 
@@ -259,14 +261,26 @@ test('shows and updates only registered meta', function () {
     $entry->setMeta('secret', 'Hidden.', 'plugins/secrets');
 
     getJson(route('api.entries.show', ['post', $entry]))
-        ->assertJsonPath('data.meta', ['layout' => null, 'thumbnail' => null, 'excerpt' => 'A summary.', 'mood' => null]);
+        ->assertJsonPath('data.meta', ['thumbnail' => null, 'excerpt' => 'A summary.', 'layout' => null, 'mood' => null]);
 
     patchJson(route('api.entries.update', ['post', $entry]), ['meta' => ['mood' => str_repeat('a', 21)]])->assertJsonValidationErrors('meta.mood');
     patchJson(route('api.entries.update', ['post', $entry]), ['meta' => ['mood' => 'Happy', 'excerpt' => null]])
         ->assertOk()
-        ->assertJsonPath('data.meta', ['layout' => null, 'thumbnail' => null, 'excerpt' => null, 'mood' => 'Happy']);
+        ->assertJsonPath('data.meta', ['thumbnail' => null, 'excerpt' => null, 'layout' => null, 'mood' => 'Happy']);
 
     expect($entry->meta()->pluck('owner', 'key')->all())->toHaveCount(2)->toMatchArray(['secret' => 'plugins/secrets', 'mood' => 'plugins/moods']);
+});
+
+test('takes and shows the dates of meta in UTC', function () {
+    Setting::set('timezone', 'Europe/Warsaw', 'core');
+    Meta::register('event', ['schema' => fn (): array => [DateTime::make('starts_at')], 'location' => 'entry.post'], 'plugins/events');
+    actingAsManager();
+    $entry = Entry::factory()->published()->create(['type' => 'post']);
+
+    patchJson(route('api.entries.update', ['post', $entry]), ['meta' => ['starts_at' => '2026-07-01T10:20:00Z']])
+        ->assertOk()
+        ->assertJsonPath('data.meta.starts_at', '2026-07-01T10:20:00Z');
+    getJson(route('api.entries.show', ['post', $entry]))->assertJsonPath('data.meta.starts_at', '2026-07-01T10:20:00Z');
 });
 
 test('updates the layout, storing nothing for the default one', function () {
@@ -277,7 +291,7 @@ test('updates the layout, storing nothing for the default one', function () {
 
     patchJson(route('api.entries.update', ['post', $entry]), ['meta' => ['layout' => 'missing']])->assertJsonValidationErrors('meta.layout');
     patchJson(route('api.entries.update', ['post', $entry]), ['meta' => ['layout' => $landing->slug]])->assertJsonPath('data.meta.layout', $landing->slug);
-    patchJson(route('api.entries.update', ['post', $entry]), ['meta' => ['layout' => Layout::DEFAULT]])->assertJsonPath('data.meta.layout', null);
+    patchJson(route('api.entries.update', ['post', $entry]), ['meta' => ['layout' => Layout::DEFAULT]])->assertJsonPath('data.meta.layout', Layout::DEFAULT);
 
     expect($entry->fresh()->hasMeta('layout'))->toBeFalse();
 });

@@ -10,7 +10,7 @@ use App\Facades\Layouts;
 use App\Listing\Action;
 use App\Models\Entry;
 use App\Models\InternalEntry;
-use App\Schema\Select;
+use App\Schema\Radio;
 use Database\Factories\LayoutFactory;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -57,13 +57,15 @@ class Layout extends InternalEntry
     public static function registered(array $type): void
     {
         EntryFeature::register('layout', ['schema' => fn (): array => [
-            Select::make('layout')
+            Radio::make('layout')
                 ->label(__('Layout'))
                 ->description(__('The blocks shown around the content, like a navbar and a footer.'))
+                ->placeholder(__('Default'))
                 ->live()
                 ->view('block-editor.layout-picker')
                 ->options(fn (): array => static::available()->map(fn (Layout $layout): string => $layout->name)->all())
-                ->accessor(set: fn (Entry $entry, ?string $layout, string $owner) => $entry->setMeta('layout', $layout === static::DEFAULT ? null : $layout, $owner)),
+                ->default(fn (): ?string => static::default()?->slug)
+                ->popover(),
         ], 'position' => 5], 'core');
 
         Filter::add("entries.{$type['key']}.records", fn (): Collection => static::listed());

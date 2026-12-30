@@ -4,6 +4,8 @@ namespace Comments\Blocks;
 
 use App\Blocks\Block;
 use App\Models\Entry;
+use Comments\Entries\Comment;
+use Comments\Settings\Discussion;
 use Livewire\Livewire;
 
 /**
@@ -27,13 +29,18 @@ class Comments extends Block
     }
 
     /**
-     * Render the comments of the entry the site shows, or nothing when it shows none or one without the comments feature.
+     * Render the comments of the entry the site shows, or nothing when it shows none, one without the comments
+     * feature, or a closed one without comments.
      */
     public function render(): string
     {
         $entry = Entry::current();
 
         if (! $entry?->exists || ! $entry->hasFeature('comments')) {
+            return '';
+        }
+
+        if (! Discussion::isOpen($entry) && Comment::query()->where('parent_id', $entry->getKey())->doesntExist()) {
             return '';
         }
 

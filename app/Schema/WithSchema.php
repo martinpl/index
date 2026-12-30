@@ -31,7 +31,7 @@ trait WithSchema
     }
 
     /**
-     * Validate the values, returning them cast by the fields, without any value no field holds.
+     * Validate the values, returning them as the fields store them, without any value no field holds.
      *
      * @return array<string, mixed>
      */
@@ -42,7 +42,7 @@ trait WithSchema
         $validated = $this->validate($form->getRules('values'), [], $form->getValidationAttributes('values'))['values'] ?? [];
 
         return collect($form->getChildFields())
-            ->mapWithKeys(fn (Field $field): array => [$field->name => $field->cast($validated[$field->name] ?? null)])
+            ->mapWithKeys(fn (Field $field): array => [$field->name => $field->serialize($validated[$field->name] ?? null)])
             ->all();
     }
 

@@ -213,14 +213,17 @@ class AppServiceProvider extends ServiceProvider
         EntryFeatureFacade::register('thumbnail', ['schema' => fn (): array => [
             FilePicker::make('thumbnail')
                 ->label(__('Thumbnail'))
-                ->type('image'),
+                ->type('image')
+                ->position(0),
         ], 'position' => 30], 'core');
 
         EntryFeatureFacade::register('excerpt', ['schema' => fn (): array => [
             Textarea::make('excerpt')
                 ->label(__('Excerpt'))
                 ->description(__('A short summary of the entry, like in lists of entries.'))
-                ->rules('string', 'max:1000'),
+                ->rules('string', 'max:1000')
+                ->position(0)
+                ->popover(),
         ], 'position' => 40], 'core');
 
         EntryFeatureFacade::register('feed', ['options' => ['limit' => 10]], 'core');

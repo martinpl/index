@@ -5,13 +5,18 @@ use App\Blocks\Heading;
 use App\Blocks\Missing;
 use App\Blocks\Paragraph;
 use App\Entries\File;
+use App\Entries\Layout;
 use App\Enums\EntryStatus;
 use App\Facades\EntryType;
 use App\Facades\Filter;
+use App\Facades\Meta;
 use App\Facades\TermType;
 use App\Models\Entry;
+use App\Models\Setting;
 use App\Models\Term;
 use App\Models\User;
+use App\Schema\DateTime;
+use App\Schema\Text;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -316,4 +321,130 @@ test('shows the thumbnail and excerpt fields only in the editors of entries serv
 
     entryEditor()->assertSee(['Thumbnail', 'Excerpt']);
     Livewire::test('pages::dashboard.entry', ['type' => 'layout'])->assertDontSee(['Thumbnail', 'Excerpt']);
+});
+
+test('lists the fields opening in popovers with their values, or what stands for none', function () {
+    Meta::register('mood', ['schema' => fn (): array => [Text::make('mood')->popover()], 'location' => 'entry.page'], 'plugins/moods');
+    $value = fn (Testable $editor, string $field): string => preg_match('/id="values-'.$field.'-popover-value".*?>([^<]*)<\/span>/s', $editor->html(), $matches) ? trim($matches[1]) : '';
+    $entry = Entry::factory()->create(['type' => 'page', 'slug' => 'about']);
+
+    $editor = entryEditor($entry);
+
+    expect(array_map(fn (string $field): string => $value($editor, $field), ['status', 'slug', 'role', 'layout', 'mood']))
+        ->toBe(['Draft', 'about', 'None', 'Default', 'None']);
+
+    $editor->set('values.status', 'publish')->set('values.role', 'home')->set('values.mood', 'Calm');
+
+    expect(array_map(fn (string $field): string => $value($editor, $field), ['status', 'role', 'mood']))
+        ->toBe(['Published', 'Home page', 'Calm']);
+});
+
+test('shows the errors of a field opening in a popover without opening it', function () {
+    $errorOutsidePopover = fn (Testable $editor): bool => str_contains(
+        preg_replace('/<template x-teleport.*?<\/template>/s', '', $editor->html()),
+        'The slug field must be lowercase.',
+    );
+    $editor = entryEditor()->set('name', 'About')->set('values.slug', 'About');
+
+    expect($errorOutsidePopover($editor))->toBeFalse();
+
+    $editor->call('save')->assertHasErrors('values.slug');
+
+    expect($errorOutsidePopover($editor))->toBeTrue();
+});
+
+test('saves the date in UTC, chosen and shown in the timezone of the site', function () {
+    Setting::set('timezone', 'Europe/Warsaw', 'core');
+    $entry = Entry::factory()->create(['type' => 'page']);
+    $entry->forceFill(['date' => '2026-07-01 10:20:30'])->save();
+
+    $editor = entryEditor($entry)->assertSet('values.date', '2026-07-01T12:20:30')->assertSee('2026-07-01 12:20')->call('save')->assertHasNoErrors();
+    expect($entry->fresh()->date->toDateTimeString())->toBe('2026-07-01 10:20:30');
+
+    $editor->set('values.date', '2026-01-05T08:00')->assertSee('2026-01-05 08:00')->call('save')->assertHasNoErrors();
+    expect($entry->fresh()->date->toDateTimeString())->toBe('2026-01-05 07:00:00');
+
+    $editor->set('values.date', '')->call('save')->assertHasNoErrors()->assertSet('values.date', '2026-01-05T08:00:00');
+    $editor->set('values.date', 'soon')->call('save')->assertHasErrors(['values.date' => 'date']);
+});
+
+test('stores the dates of meta in UTC, chosen and shown in the timezone of the site', function () {
+    Setting::set('timezone', 'Europe/Warsaw', 'core');
+    Meta::register('event', ['schema' => fn (): array => [DateTime::make('starts_at')->popover()], 'location' => 'entry.page'], 'plugins/events');
+    $entry = Entry::factory()->create(['type' => 'page']);
+
+    entryEditor($entry)->set('values.starts_at', '2026-07-01T12:20')->call('save')->assertHasNoErrors()->assertSet('values.starts_at', '2026-07-01T12:20:00');
+    expect($entry->fresh()->getMeta('starts_at'))->toBe('2026-07-01T10:20:00Z');
+
+    entryEditor($entry)->assertSet('values.starts_at', '2026-07-01T12:20:00')->assertSee('2026-07-01 12:20')->call('save')->assertHasNoErrors();
+    expect($entry->fresh()->getMeta('starts_at'))->toBe('2026-07-01T10:20:00Z');
+});
+
+test('adds an entry by the current user and at the current time unless others are chosen', function () {
+    $this->freezeSecond();
+    $author = User::factory()->create();
+
+    entryEditor()->assertSet('values.user_id', (string) auth()->id())->set('name', 'Mine')->call('save')->assertHasNoErrors();
+    entryEditor()->set('name', 'Theirs')->set('values.user_id', (string) $author->id)->set('values.date', '2026-01-05T08:00')->call('save')->assertHasNoErrors();
+
+    $mine = Entry::withAnyStatus()->where('name', 'Mine')->sole();
+    $theirs = Entry::withAnyStatus()->where('name', 'Theirs')->sole();
+
+    expect($mine->user_id)->toBe(auth()->id())
+        ->and($mine->date->equalTo(now()))->toBeTrue()
+        ->and($theirs->user_id)->toBe($author->id)
+        ->and($theirs->date->toDateTimeString())->toBe('2026-01-05 08:00:00');
+});
+
+test('rejects an author that does not exist, and none unless the author was deleted', function () {
+    $entry = Entry::factory()->create(['type' => 'page', 'user_id' => auth()->id()]);
+
+    entryEditor($entry)
+        ->set('values.user_id', '999')->call('save')->assertHasErrors(['values.user_id' => 'in'])
+        ->set('values.user_id', '')->call('save')->assertHasErrors(['values.user_id' => 'required']);
+
+    expect($entry->fresh()->user_id)->toBe(auth()->id());
+    entryEditor(Entry::factory()->create(['type' => 'page', 'user_id' => null]))->call('save')->assertHasNoErrors();
+});
+
+test('puts a page under another one, but not under itself or the pages under it', function () {
+    [$page, $child, $company] = Entry::factory()->count(3)->create(['type' => 'page']);
+    $grandchild = Entry::factory()->create(['type' => 'page', 'status' => EntryStatus::Trash, 'parent_id' => $child->id]);
+    $under = Entry::factory()->create(['type' => 'page', 'parent_id' => $grandchild->id]);
+    $child->update(['parent_id' => $page->id]);
+    $post = Entry::factory()->create(['type' => 'post']);
+
+    $editor = entryEditor($page);
+
+    foreach ([$page, $child, $under, $post] as $invalid) {
+        $editor->set('values.parent_id', (string) $invalid->id)->call('save')->assertHasErrors('values.parent_id');
+    }
+
+    $editor->set('values.parent_id', (string) $company->id)->call('save')->assertHasNoErrors();
+    expect($page->fresh()->parent_id)->toBe($company->id);
+
+    $editor->set('values.parent_id', '')->call('save')->assertHasNoErrors();
+    expect($page->fresh()->parent_id)->toBeNull();
+});
+
+test('keeps the parent of the entries of types that are not hierarchical, and the author of internal ones', function () {
+    auth()->user()->grantAbilities(['themes.manage']);
+    EntryType::register('book', [], 'core');
+    $parent = Entry::factory()->create(['type' => 'book']);
+    $book = Entry::factory()->create(['type' => 'book', 'parent_id' => $parent->id]);
+    $layout = Layout::factory()->create(['user_id' => auth()->id()]);
+
+    expect(entryEditor($book)->call('save')->assertHasNoErrors()->get('values'))->not->toHaveKey('parent_id')
+        ->and(entryEditor($layout)->call('save')->assertHasNoErrors()->get('values'))->not->toHaveKeys(['date', 'user_id', 'parent_id'])
+        ->and($book->fresh()->parent_id)->toBe($parent->id)
+        ->and($layout->fresh()->user_id)->toBe(auth()->id());
+});
+
+test('shows the thumbnail and excerpt before the attributes and other meta after them, unless its position is lower', function () {
+    Meta::register('mood', ['schema' => fn (): array => [Text::make('mood'), Text::make('subtitle')->position(15)], 'location' => 'entry.page'], 'plugins/moods');
+
+    $names = array_column(entryEditor()->viewData('schema'), 'name');
+
+    expect($names)->toBe(['thumbnail', 'excerpt', 'status', 'role', 'subtitle', 'slug', 'date', 'user_id', 'parent_id', ...array_slice($names, 9)])
+        ->and(array_slice($names, 9))->toContain('mood', 'layout');
 });

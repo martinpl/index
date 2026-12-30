@@ -10,7 +10,7 @@
     @foreach ($schema as $child)
         @if ($child instanceof \App\Schema\Field)
             <x-dynamic-component
-                :component="$child->view"
+                :component="$child->isPopover() ? 'schema.popover' : $child->view"
                 :field="$child"
                 :path="$path.'.'.$child->name"
                 :value="$values[$child->name] ?? null"

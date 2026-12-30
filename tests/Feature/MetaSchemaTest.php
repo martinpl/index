@@ -87,7 +87,7 @@ test('the editor shows fields, collapsibles and views by position', function () 
     Meta::register('moods', ['schema' => fn (): array => [View::make('schema.terms')->with(fn (): array => ['termType' => 'mood', 'name' => 'Moods', 'terms' => []])], 'position' => 25], 'plugins/moods');
 
     Livewire::test('pages::dashboard.entry', ['type' => 'page'])
-        ->assertSeeInOrder(['Role', 'No moods yet.', 'Thumbnail', 'Search engines', 'wire:model="values.seo_title"', 'Excerpt'], false);
+        ->assertSeeInOrder(['Thumbnail', 'Excerpt', 'Status', 'Role', 'Slug', 'Date', 'Author', 'Parent', 'No moods yet.', 'Search engines', 'wire:model="values.seo_title"'], false);
 });
 
 test('the editor opens a collapsible with an invalid field', function () {
@@ -149,4 +149,17 @@ test('the editor does not save hidden meta', function () {
         ->assertHasNoErrors();
 
     expect($entry->hasMeta('secret'))->toBeFalse();
+});
+
+test('stores no meta for the default value of a field, reading it as the default', function () {
+    Meta::register('mood', ['schema' => fn (): array => [Text::make('mood')->default('calm'), Toggle::make('pinned')->default(true)], 'location' => 'entry.page'], 'plugins/moods');
+    $page = Entry::factory()->create(['type' => 'page'])->fresh();
+
+    $page->saveMeta(['mood' => 'happy', 'pinned' => false]);
+    expect($page->getMeta('mood'))->toBe('happy')
+        ->and($page->getMeta('pinned'))->toBeFalse();
+
+    $page->saveMeta(['mood' => 'calm', 'pinned' => true]);
+    expect($page->meta()->count())->toBe(0)
+        ->and($page->metaValues())->toMatchArray(['mood' => 'calm', 'pinned' => true]);
 });

@@ -24,7 +24,8 @@ trait HasMeta
     abstract public function metaLocations(): array;
 
     /**
-     * The values of the meta the meta schemas of the model define, keyed by meta key, cast, falling back to their defaults.
+     * The values of the meta the meta schemas of the model define, keyed by meta key, serialized, falling back to
+     * their defaults.
      *
      * @return array<string, mixed>
      */
@@ -32,13 +33,13 @@ trait HasMeta
     {
         $group = MetaFacade::group($this->metaLocations());
 
-        return $group->cast(collect($group->getChildFields())
+        return $group->serialize(collect($group->getChildFields())
             ->mapWithKeys(fn (Field $field): array => [$field->name => $field->retrieve($this)])
             ->all());
     }
 
     /**
-     * Store the given values of the meta the meta schemas of the model define, cast, owned by the owner of the schema,
+     * Store the given values of the meta the meta schemas of the model define, serialized, owned by the owner of the schema,
      * forgetting empty ones and ignoring values no schema defines.
      *
      * @param  array<string, mixed>  $values
@@ -48,7 +49,7 @@ trait HasMeta
         $holders = array_intersect_key(MetaFacade::holders($this->metaLocations()), $values);
 
         foreach ($holders as $key => ['component' => $component, 'owner' => $owner]) {
-            $component->store($this, $component->cast($values[$key]), $owner);
+            $component->store($this, $component->serialize($values[$key]), $owner);
         }
     }
 
